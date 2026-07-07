@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Baby Goat Studios - Goat Dash Arena</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#171846;touch-action:none}
+  canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;background:#171846}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Baby Goat Studios Goat Dash Arena"></canvas>
+<script>
+(() => {
+"use strict";
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d", { alpha:false });
+ctx.imageSmoothingEnabled = false;
+
+let W = 480, H = 270, DPR = 1;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const rand = (a,b) => a + Math.random() * (b-a);
+const irand = (a,b) => Math.floor(rand(a,b+1));
+const storeKey = "baby-goat-studios-goat-dash-arena-best-v1";
+
+const glyphs = {
+"A":["01110","10001","10001","11111","10001","10001","10001"],"B":["11110","10001","10001","11110","10001","10001","11110"],
+"C":["01111","10000","10000","10000","10000","10000","01111"],"D":["11110","10001","10001","10001","10001","10001","11110"],
+"E":["11111","10000","10000","11110","10000","10000","11111"],"F":["11111","10000","10000","11110","10000","10000","10000"],
+"G":["01111","10000","10000","10111","10001","10001","01111"],"H":["10001","10001","10001","11111","10001","10001","10001"],
+"I":["11111","00100","00100","00100","00100","00100","11111"],"J":["00111","00010","00010","00010","00010","10010","01100"],
+"K":["10001","10010","10100","11000","10100","10010","10001"],"L":["10000","10000","10000","10000","10000","10000","11111"],
+"M":["10001","11011","10101","10101","10001","10001","10001"],"N":["10001","11001","10101","10011","10001","10001","10001"],
+"O":["01110","10001","10001","10001","10001","10001","01110"],"P":["11110","10001","10001","11110","10000","10000","10000"],
+"Q":["01110","10001","10001","10001","10101","10010","01101"],"R":["11110","10001","10001","11110","10100","10010","10001"],
+"S":["01111","10000","10000","01110","00001","00001","11110"],"T":["11111","00100","00100","00100","00100","00100","00100"],
+"U":["10001","10001","10001","10001","10001","10001","01110"],"V":["10001","10001","10001","10001","10001","01010","00100"],
+"W":["10001","10001","10001","10101","10101","10101","01010"],"X":["10001","10001","01010","00100","01010","10001","10001"],
+"Y":["10001","10001","01010","00100","00100","00100","00100"],"Z":["11111","00001","00010","00100","01000","10000","11111"],
+"0":["01110","10001","10011","10101","11001","10001","01110"],"1":["00100","01100","00100","00100","00100","00100","01110"],
+"2":["01110","10001","00001","00010","00100","01000","11111"],"3":["11110","00001","00001","01110","00001","00001","11110"],
+"4":["10010","10010","10010","11111","00010","00010","00010"],"5":["11111","10000","10000","11110","00001","00001","11110"],
+"6":["01110","10000","10000","11110","10001","10001","01110"],"7":["11111","00001","00010","00100","01000","01000","01000"],
+"8":["01110","10001","10001","01110","10001","10001","01110"],"9":["01110","10001","10001","01111","00001","00001","01110"],
+"-":["00000","00000","00000","11111","00000","00000","00000"],":":["00000","00100","00100","00000","00100","00100","00000"],
+".":["00000","00000","00000","00000","00000","00100","00100"],"!":["00100","00100","00100","00100","00100","00000","00100"],
+" ":["000","000","000","000","000","000","000"]
+};
+
+const game = {
+  mode:"menu",
+  time:0,
+  runTime:0,
+  score:0,
+  best:Number(localStorage.getItem(storeKey) || 0),
+  spawnTimer:0,
+  scroll:0,
+  night:0,
+  shake:0,
+  flash:0,
+  transition:0
+};
+
+const goat = {
+  x:0,y:0,vx:0,vy:0,w:34,h:28,run:0,face:1,alive:true
+};
+
+const input = {
+  keys:{},
+  touch:false,
+  startX:0,startY:0,
+  dx:0,dy:0
+};
+
+const world = {
+  obstacles:[],
+  dust:[],
+  sparkles:[],
+  clouds:[],
+  stars:[],
+  mountains:[],
+  decorCacti:[]
+};
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const vw = Math.max(1, innerWidth);
+  const vh = Math.max(1, innerHeight);
+  const aspect = vw / vh;
+  H = aspect < .74 ? 360 : aspect < 1.15 ? 306 : 270;
+  W = clamp(Math.round(H * aspect), 320, 680);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = vw + "px";
+  canvas.style.height = vh + "px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.imageSmoothingEnabled = false;
+  if (!goat.x) centerGoat();
+}
+
+function arenaTop() { return Math.round(H * .29); }
+function arenaBottom() { return H - Math.max(34, Math.round(H * .1)); }
+
+function centerGoat() {
+  goat.x = W / 2;
+  goat.y = (arenaTop() + arenaBottom()) / 2;
+}
+
+function initScenery() {
+  world.clouds.length = 0;
+  world.stars.length = 0;
+  world.mountains.length = 0;
+  world.decorCacti.length = 0;
+  for (let i=0;i<10;i++) world.clouds.push({x:rand(0,W),y:rand(22,H*.36),s:rand(.72,1.45),v:rand(4,11)});
+  for (let i=0;i<40;i++) world.stars.push({x:rand(0,W),y:rand(8,H*.62),a:rand(.18,.85),p:rand(0,9),s:Math.random()<.18?2:1});
+  for (let i=0;i<9;i++) world.mountains.push({x:i*92+rand(-22,28),w:rand(64,132),h:rand(24,66),shade:Math.random()});
+  for (let i=0;i<9;i++) world.decorCacti.push({x:rand(0,W),y:rand(arenaTop()+20,arenaBottom()-8),h:rand(20,42),w:rand(10,18),kind:irand(0,3),a:rand(.2,.35)});
+}
+
+function reset(toMenu=false) {
+  game.mode = toMenu ? "menu" : "play";
+  game.runTime = 0;
+  game.score = 0;
+  game.spawnTimer = toMenu ? 999 : .85;
+  game.shake = 0;
+  game.flash = 0;
+  game.transition = 1;
+  world.obstacles.length = 0;
+  world.dust.length = 0;
+  world.sparkles.length = 0;
+  centerGoat();
+  goat.vx = 0;
+  goat.vy = 0;
+  goat.run = 0;
+  goat.face = 1;
+  goat.alive = true;
+}
+
+function difficulty() {
+  const d = clamp(game.runTime / 110, 0, 1);
+  return {
+    d,
+    speed: 72 + d * 72 + Math.min(42, game.runTime * .32),
+    interval: clamp(1.08 - d * .58 - Math.min(.22, game.runTime * .002), .34, 1.08),
+    burst: game.runTime > 45 ? Math.min(3, 1 + Math.floor((game.runTime - 45) / 35)) : 1
+  };
+}
+
+function spawnObstacle() {
+  const diff = difficulty();
+  const edge = irand(0,3);
+  let x,y;
+  const pad = 44;
+  if (edge === 0) { x = rand(-20,W+20); y = arenaTop() - pad; }
+  else if (edge === 1) { x = W + pad; y = rand(arenaTop(), arenaBottom()); }
+  else if (edge === 2) { x = rand(-20,W+20); y = arenaBottom() + pad; }
+  else { x = -pad; y = rand(arenaTop(), arenaBottom()); }
+
+  const targetX = goat.x + rand(-80,80);
+  const targetY = goat.y + rand(-65,65);
+  let ax = targetX - x, ay = targetY - y;
+  const len = Math.hypot(ax, ay) || 1;
+  ax /= len; ay /= len;
+
+  const typeRoll = Math.random();
+  const type = typeRoll < .56 ? "cactus" : typeRoll < .84 ? "rock" : "hazard";
+  const speed = diff.speed + rand(-10,24);
+  let w,h,kind = irand(0,3), spin = rand(-2.4,2.4);
+  if (type === "cactus") {
+    const specs = [{w:16,h:25},{w:20,h:33},{w:30,h:30},{w:18,h:43}][kind];
+    w = specs.w; h = specs.h;
+  } else if (type === "rock") {
+    w = rand(18,26); h = rand(13,19);
+  } else {
+    w = rand(20,28); h = rand(20,28);
+  }
+  world.obstacles.push({
+    x,y,vx:ax*speed,vy:ay*speed,w,h,type,kind,rot:rand(0,6.28),spin,life:9
+  });
+}
+
+function startOrRestart() {
+  if (game.mode === "menu" || game.mode === "over") reset(false);
+}
+
+function togglePause() {
+  if (game.mode === "play") game.mode = "pause";
+  else if (game.mode === "pause") game.mode = "play";
+}
+
+function lose() {
+  if (game.mode !== "play") return;
+  game.mode = "over";
+  goat.alive = false;
+  game.shake = 14;
+  game.flash = .85;
+  emitDust(goat.x, goat.y + 12, 32);
+  emitSparkles(goat.x, goat.y - 8, 26);
+  if (game.score > game.best) {
+    game.best = game.score;
+    localStorage.setItem(storeKey, String(game.best));
+  }
+}
+
+function update(dt) {
+  game.time += dt;
+  game.night = (Math.sin(game.time * .032) + 1) * .5;
+  game.scroll += dt * 32;
+  game.shake = Math.max(0, game.shake - dt * 24);
+  game.flash = Math.max(0, game.flash - dt * 3.6);
+  game.transition = Math.max(0, game.transition - dt * 2.7);
+
+  updateScenery(dt);
+  updateParticles(world.dust, dt, true);
+  updateParticles(world.sparkles, dt, false);
+
+  if (game.mode === "menu") {
+    goat.x = W/2;
+    goat.y = (arenaTop()+arenaBottom())/2 + Math.sin(game.time*3)*4;
+    goat.run += dt * 10;
+    if (Math.random() < dt * 6) emitDust(goat.x-16, goat.y+15, 1);
+    return;
+  }
+
+  if (game.mode === "pause") return;
+
+  if (game.mode === "over") {
+    goat.run += dt * 4;
+    return;
+  }
+
+  game.runTime += dt;
+  game.score = Math.floor(game.runTime);
+  if (game.score > game.best) {
+    game.best = game.score;
+    localStorage.setItem(storeKey, String(game.best));
+  }
+
+  const diff = difficulty();
+  game.spawnTimer -= dt;
+  if (game.spawnTimer <= 0) {
+    const count = Math.random() < clamp((game.runTime-35)/95,0,.45) ? diff.burst : 1;
+    for (let i=0;i<count;i++) spawnObstacle();
+    game.spawnTimer = diff.interval + rand(-.12,.18);
+  }
+
+  updateGoat(dt);
+
+  for (let i=world.obstacles.length-1;i>=0;i--) {
+    const o = world.obstacles[i];
+    o.x += o.vx * dt;
+    o.y += o.vy * dt;
+    o.rot += o.spin * dt;
+    o.life -= dt;
+    if (o.x < -90 || o.x > W+90 || o.y < arenaTop()-90 || o.y > arenaBottom()+90 || o.life <= 0) {
+      world.obstacles.splice(i,1);
+      continue;
+    }
+    if (hitObstacle(o)) lose();
+  }
+}
+
+function updateGoat(dt) {
+  let mx = 0, my = 0;
+  if (input.keys.ArrowLeft || input.keys.KeyA) mx -= 1;
+  if (input.keys.ArrowRight || input.keys.KeyD) mx += 1;
+  if (input.keys.ArrowUp || input.keys.KeyW) my -= 1;
+  if (input.keys.ArrowDown || input.keys.KeyS) my += 1;
+  if (input.touch) {
+    mx += input.dx;
+    my += input.dy;
+  }
+
+  const len = Math.hypot(mx,my);
+  if (len > 0) { mx /= len; my /= len; }
+
+  const maxSpeed = W < 390 ? 132 : 148;
+  const accel = 860;
+  const friction = Math.pow(.0009, dt);
+  goat.vx += mx * accel * dt;
+  goat.vy += my * accel * dt;
+  goat.vx *= friction;
+  goat.vy *= friction;
+  const vlen = Math.hypot(goat.vx, goat.vy);
+  if (vlen > maxSpeed) {
+    goat.vx = goat.vx / vlen * maxSpeed;
+    goat.vy = goat.vy / vlen * maxSpeed;
+  }
+
+  goat.x += goat.vx * dt;
+  goat.y += goat.vy * dt;
+  goat.x = clamp(goat.x, 24, W-24);
+  goat.y = clamp(goat.y, arenaTop()+22, arenaBottom()-18);
+  if (Math.abs(goat.vx) > 8) goat.face = goat.vx > 0 ? 1 : -1;
+  goat.run += dt * (4 + Math.hypot(goat.vx, goat.vy) * .08);
+
+  if (Math.hypot(goat.vx, goat.vy) > 36 && Math.random() < dt * 14) {
+    emitDust(goat.x - goat.face * 12, goat.y + 15, 1);
+  }
+}
+
+function hitObstacle(o) {
+  const gx = goat.x - 12, gy = goat.y - 10, gw = 24, gh = 21;
+  const ox = o.x - o.w/2 + 2, oy = o.y - o.h/2 + 2, ow = o.w - 4, oh = o.h - 4;
+  return gx < ox + ow && gx + gw > ox && gy < oy + oh && gy + gh > oy;
+}
+
+function updateScenery(dt) {
+  for (const c of world.clouds) {
+    c.x -= c.v * dt;
+    if (c.x < -90) { c.x = W + rand(30,110); c.y = rand(22,H*.36); c.s = rand(.72,1.45); }
+  }
+}
+
+function updateParticles(arr, dt, gravity) {
+  for (let i=arr.length-1;i>=0;i--) {
+    const p = arr[i];
+    p.life -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (gravity) p.vy += 86 * dt;
+    if (p.life <= 0) arr.splice(i,1);
+  }
+}
+
+function emitDust(x,y,n) {
+  for (let i=0;i<n;i++) world.dust.push({
+    x:x+rand(-7,7), y:y+rand(-4,4), vx:rand(-38,38), vy:rand(-48,8),
+    life:rand(.22,.62), max:1, size:irand(1,3),
+    color:Math.random()<.65 ? "#f8f4d1" : "#b8c84b"
+  });
+}
+
+function emitSparkles(x,y,n) {
+  for (let i=0;i<n;i++) world.sparkles.push({
+    x:x+rand(-12,12), y:y+rand(-12,12), vx:rand(-54,54), vy:rand(-76,18),
+    life:rand(.34,.95), max:1, size:Math.random()<.25?2:1,
+    color:Math.random()<.75 ? "#fffdf4" : "#c7f7ff", sparkle:true
+  });
+}
+
+function render() {
+  const ox = game.shake ? irand(-game.shake, game.shake) : 0;
+  const oy = game.shake ? irand(-game.shake, game.shake) : 0;
+  ctx.save();
+  ctx.translate(ox, oy);
+  drawSky();
+  drawStars();
+  drawClouds();
+  drawMountains();
+  drawDesertArena();
+  drawBackgroundCacti();
+  drawObstacles();
+  drawParticles(world.dust);
+  drawGoat(goat.x, goat.y, goat.face, !goat.alive);
+  drawParticles(world.sparkles);
+  drawJoystick();
+  drawCRT();
+  drawUI();
+  if (game.flash > 0) {
+    ctx.globalAlpha = game.flash * .28;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+  if (game.transition > 0) {
+    ctx.globalAlpha = game.transition;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+function drawSky() {
+  const n = game.night * .45;
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, mix([194,231,255],[49,52,142], n));
+  g.addColorStop(.48, mix([168,171,247],[100,75,203], n));
+  g.addColorStop(1, mix([71,108,205],[31,39,127], n));
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+
+  const glow = ctx.createRadialGradient(W*.52,H*.42,8,W*.52,H*.42,W*.65);
+  glow.addColorStop(0,"rgba(255,255,255,.18)");
+  glow.addColorStop(.48,"rgba(172,137,255,.13)");
+  glow.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0,0,W,H);
+}
+
+function mix(a,b,t) {
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;
+}
+
+function drawStars() {
+  for (const s of world.stars) {
+    const tw = (Math.sin(game.time*3+s.p)+1)*.5;
+    ctx.globalAlpha = (.13 + game.night*.38) * s.a * (.55+tw*.45);
+    ctx.fillStyle = "#fffdf7";
+    let x = (s.x - game.scroll*.018) % (W+30);
+    if (x < -5) x += W+30;
+    if (s.s === 2) { rect(x,s.y,2,2); rect(x-2,s.y+1,6,1); rect(x+1,s.y-2,1,6); }
+    else rect(x,s.y,1,1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawClouds() {
+  for (const c of world.clouds) drawCloud(c.x,c.y,c.s);
+}
+
+function drawCloud(x,y,s) {
+  const p = Math.max(1, Math.round(2*s));
+  ctx.globalAlpha = .62;
+  ctx.fillStyle = "#ffffff";
+  rect(x,y+8*p,32*p,4*p);
+  rect(x+5*p,y+4*p,7*p,8*p);
+  rect(x+12*p,y+1*p,12*p,11*p);
+  rect(x+24*p,y+5*p,8*p,7*p);
+  ctx.fillStyle = "#dcecff";
+  rect(x+3*p,y+12*p,27*p,2*p);
+  ctx.globalAlpha = 1;
+}
+
+function drawMountains() {
+  const base = arenaTop() + 8;
+  for (const m of world.mountains) {
+    let x = (m.x - game.scroll*.08) % (W+150);
+    if (x < -130) x += W+150;
+    const h = m.h * (H/270);
+    ctx.globalAlpha = .25;
+    ctx.fillStyle = m.shade > .5 ? "#4d45a3" : "#6956bf";
+    pixelTri(x,base,m.w,h);
+    ctx.globalAlpha = .18;
+    ctx.fillStyle = "#f0eaff";
+    pixelTri(x+m.w*.45,base-h*.16,m.w*.22,h*.55);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function pixelTri(x,base,w,h) {
+  for (let yy=0; yy<h; yy+=4) {
+    const row = Math.round(w * yy / h);
+    rect(x+w/2-row/2, base-yy, row, 4);
+  }
+}
+
+function drawDesertArena() {
+  const top = arenaTop();
+  const bottom = arenaBottom();
+  const g = ctx.createLinearGradient(0,top,0,H);
+  g.addColorStop(0,"#d9ed58");
+  g.addColorStop(.62,"#f2ee3f");
+  g.addColorStop(1,"#f8ec34");
+  ctx.fillStyle = g;
+  ctx.fillRect(0,top,W,H-top);
+
+  ctx.fillStyle = "#0a0d1d";
+  ctx.fillRect(0,top-3,W,3);
+  ctx.fillStyle = "#b5c83b";
+  ctx.fillRect(0,top,W,3);
+
+  ctx.globalAlpha = .5;
+  ctx.fillStyle = "#080b1c";
+  const off = Math.floor(game.scroll % 28);
+  for (let x=-off; x<W; x+=28) {
+    ctx.fillRect(x,top+18+((x+off)%56===0?8:0),2,2);
+    ctx.fillRect(x+13,top+44,2,1);
+    ctx.fillRect(x+7,bottom-18,3,2);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBackgroundCacti() {
+  for (const c of world.decorCacti) {
+    ctx.globalAlpha = c.a;
+    drawCactusShape(c.x, c.y, c.w, c.h, c.kind, true);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawObstacles() {
+  for (const o of world.obstacles) {
+    if (o.type === "cactus") drawCactusShape(o.x-o.w/2, o.y-o.h/2, o.w, o.h, o.kind, false);
+    else if (o.type === "rock") drawRock(o.x, o.y, o.w, o.h);
+    else drawHazard(o);
+  }
+}
+
+function drawCactusShape(x,y,w,h,kind,decor) {
+  x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);
+  if (!decor) {
+    ctx.fillStyle = "#f8fff1";
+    rect(x-2,y-2,w+4,h+4);
+    ctx.fillStyle = "#060914";
+    rect(x-1,y-1,w+2,h+2);
+  }
+  ctx.fillStyle = decor ? "#17224d" : "#101b36";
+  const stemW = Math.max(7, Math.round(w*.38));
+  const sx = x + Math.round((w-stemW)/2);
+  rect(sx,y+1,stemW,h-1);
+  rect(sx+2,y-3,Math.max(3,stemW-4),5);
+  if (kind !== 1) {
+    rect(sx-stemW+2,y+h*.42,stemW,h*.12);
+    rect(sx-stemW+2,y+h*.25,Math.max(5,stemW*.56),h*.26);
+  }
+  if (kind !== 2) {
+    rect(sx+stemW-1,y+h*.52,stemW,h*.12);
+    rect(sx+stemW+Math.round(stemW*.42),y+h*.34,Math.max(5,stemW*.56),h*.29);
+  }
+  if (kind === 3) rect(sx+stemW+3,y+h*.16,5,h*.2);
+  ctx.fillStyle = decor ? "#243262" : "#29456d";
+  rect(sx+2,y+3,2,Math.max(0,h-7));
+  if (!decor) {
+    ctx.globalAlpha = .55;
+    ctx.fillStyle = "#8d76e8";
+    rect(sx+stemW-3,y+4,1,Math.max(0,h-9));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#050711";
+    rect(x-3,y+h,w+6,3);
+  }
+}
+
+function drawRock(cx,cy,w,h) {
+  const x = Math.round(cx-w/2), y = Math.round(cy-h/2);
+  ctx.fillStyle = "#f8fff1";
+  rect(x-2,y-2,w+4,h+4);
+  ctx.fillStyle = "#050711";
+  rect(x-1,y-1,w+2,h+2);
+  ctx.fillStyle = "#151a31";
+  rect(x,y+4,w,h-4);
+  rect(x+4,y,w-8,5);
+  ctx.fillStyle = "#586126";
+  rect(x+4,y+2,w*.38,2);
+}
+
+function drawHazard(o) {
+  ctx.save();
+  ctx.translate(Math.round(o.x), Math.round(o.y));
+  ctx.rotate(o.rot);
+  ctx.fillStyle = "#f8fff1";
+  rect(-o.w/2-2,-o.h/2-2,o.w+4,o.h+4);
+  ctx.fillStyle = "#050711";
+  rect(-o.w/2-1,-o.h/2-1,o.w+2,o.h+2);
+  ctx.fillStyle = "#251644";
+  rect(-o.w/2,-o.h/2+5,o.w,o.h-10);
+  rect(-o.w/2+5,-o.h/2,o.w-10,o.h);
+  ctx.fillStyle = "#7b5cff";
+  rect(-3,-o.h/2+3,6,o.h-6);
+  rect(-o.w/2+3,-3,o.w-6,6);
+  ctx.restore();
+}
+
+function drawGoat(x,y,face,fallen) {
+  x=Math.round(x); y=Math.round(y);
+  const run = Math.sin(goat.run) * 1.6;
+  ctx.fillStyle = "rgba(7,9,22,.22)";
+  rect(x-18,y+15,38,4);
+
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(face,1);
+  ctx.shadowColor = "rgba(255,255,255,.55)";
+  ctx.shadowBlur = 8;
+
+  ctx.fillStyle = "#f8fbff";
+  rect(-15,-8,25,15);
+  rect(-11,-12,16,7);
+  rect(5,-15,15,13);
+  rect(15,-10,6,9);
+  rect(-18,-5,5,7);
+
+  ctx.fillStyle = "#e4eaff";
+  rect(-13,5,6,5+run);
+  rect(3,5,6,6-run);
+  rect(12,1,5,8+run);
+  rect(-5,5,5,8-run);
+
+  ctx.fillStyle = "#ffffff";
+  rect(-14,-9,20,12);
+  rect(6,-14,12,10);
+  rect(12,-9,8,7);
+
+  ctx.fillStyle = "#d9e0f5";
+  rect(17,-6,4,4);
+  rect(8,-17,5,4);
+  rect(13,-19,4,6);
+
+  ctx.fillStyle = "#ffffff";
+  rect(-21,-10,5,5);
+  rect(-23,-12,3,3);
+
+  ctx.fillStyle = "#0a0c18";
+  if (fallen) { rect(14,-11,2,2); rect(17,-8,2,2); }
+  else { rect(16,-10,2,2); rect(20,-5,2,2); }
+
+  ctx.fillStyle = "#e7d9ff";
+  rect(8,-16,3,2);
+  rect(14,-18,2,4);
+
+  ctx.fillStyle = "#0a0c18";
+  rect(-13,10+run,6,2);
+  rect(2,11-run,7,2);
+  rect(11,10+run,6,2);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawParticles(arr) {
+  for (const p of arr) {
+    ctx.globalAlpha = clamp(p.life/(p.max||1),0,1);
+    ctx.fillStyle = p.color;
+    if (p.sparkle) {
+      rect(p.x,p.y,p.size,p.size);
+      rect(p.x-1,p.y,3,1);
+      rect(p.x,p.y-1,1,3);
+    } else rect(p.x,p.y,p.size,p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawJoystick() {
+  if (!input.touch || game.mode !== "play") return;
+  ctx.globalAlpha = .38;
+  ctx.fillStyle = "#f8fbff";
+  rect(input.startX-28,input.startY-28,56,56);
+  ctx.fillStyle = "#080b1c";
+  rect(input.startX-24,input.startY-24,48,48);
+  ctx.fillStyle = "#f8fbff";
+  rect(input.startX-20,input.startY-20,40,40);
+  ctx.fillStyle = "#080b1c";
+  rect(input.startX+input.dx*18-7,input.startY+input.dy*18-7,14,14);
+  ctx.globalAlpha = 1;
+}
+
+function drawCRT() {
+  ctx.globalAlpha = .075;
+  ctx.fillStyle = "#071025";
+  for (let y=0;y<H;y+=4) ctx.fillRect(0,y,W,1);
+  ctx.globalAlpha = .11;
+  const v = ctx.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,H*.78);
+  v.addColorStop(0,"rgba(0,0,0,0)");
+  v.addColorStop(1,"rgba(0,0,0,.72)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha = 1;
+}
+
+function drawUI() {
+  if (game.mode === "menu") {
+    drawText("BABY GOAT STUDIOS", W/2, H*.14, W<390?3:4, "#080b1c", "center", true);
+    drawText("GOAT DASH ARENA", W/2, H*.14+(W<390?34:45), W<390?2:3, "#ffffff", "center", false);
+    drawText("DRAG OR ARROWS", W/2, H*.82, 2, "#080b1c", "center", true);
+    drawText("DODGE TO SURVIVE", W/2, H*.90, 2, "#080b1c", "center", true);
+    drawText("BEST " + game.best, W-12, 12, 2, "#080b1c", "right", true);
+    return;
+  }
+
+  drawText("SCORE " + game.score, 12, 12, 2, "#080b1c", "left", true);
+  drawText("BEST " + game.best, W-12, 12, 2, "#080b1c", "right", true);
+  drawPauseButton();
+
+  if (game.mode === "pause") {
+    ctx.fillStyle = "rgba(8,10,27,.40)";
+    ctx.fillRect(0,0,W,H);
+    drawText("PAUSED", W/2, H*.42, 4, "#ffffff", "center", false);
+    drawText("TAP TO RESUME", W/2, H*.55, 2, "#ffffff", "center", false);
+  }
+
+  if (game.mode === "over") {
+    ctx.fillStyle = "rgba(8,10,27,.50)";
+    ctx.fillRect(0,0,W,H);
+    drawText("GAME OVER", W/2, H*.29, W<390?3:4, "#ffffff", "center", false);
+    drawText("SCORE " + game.score, W/2, H*.44, 2, "#ffffff", "center", false);
+    drawText("BEST " + game.best, W/2, H*.53, 2, "#ffffff", "center", false);
+    button(W/2-62, H*.67, 124, 30, "RESTART");
+  }
+}
+
+function drawPauseButton() {
+  const x = Math.round(W/2 - 14), y = 10;
+  ctx.fillStyle = "#f8fbff";
+  ctx.fillRect(x,y,28,22);
+  ctx.fillStyle = "#080b1c";
+  ctx.fillRect(x+3,y+3,22,16);
+  ctx.fillStyle = "#f8fbff";
+  if (game.mode === "pause") {
+    ctx.fillRect(x+10,y+7,3,8);
+    ctx.fillRect(x+13,y+8,7,6);
+  } else {
+    ctx.fillRect(x+9,y+6,4,10);
+    ctx.fillRect(x+16,y+6,4,10);
+  }
+}
+
+function button(x,y,w,h,label) {
+  x=Math.round(x); y=Math.round(y);
+  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(x,y,w,h);
+  ctx.fillStyle = "#080b1c";
+  ctx.fillRect(x+3,y+3,w-6,h-6);
+  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(x+6,y+6,w-12,h-12);
+  drawText(label, x+w/2, y+9, 2, "#080b1c", "center", false);
+}
+
+function textWidth(text,s) {
+  let w=0; text=String(text).toUpperCase();
+  for (const ch of text) w += ((glyphs[ch]||glyphs[" "])[0].length+1)*s;
+  return Math.max(0,w-s);
+}
+
+function drawText(text,x,y,s=2,color="#090b1a",align="left",shadow=true) {
+  text=String(text).toUpperCase();
+  if (align==="center") x -= textWidth(text,s)/2;
+  if (align==="right") x -= textWidth(text,s);
+  x=Math.round(x); y=Math.round(y);
+  if (shadow) drawTextRaw(text,x+s,y+s,s,"rgba(255,255,255,.45)");
+  drawTextRaw(text,x,y,s,color);
+}
+
+function drawTextRaw(text,x,y,s,color) {
+  ctx.fillStyle = color;
+  for (const ch of text) {
+    const g = glyphs[ch] || glyphs[" "];
+    for (let r=0;r<g.length;r++) for (let c=0;c<g[r].length;c++) if (g[r][c] === "1") ctx.fillRect(x+c*s,y+r*s,s,s);
+    x += (g[0].length+1)*s;
+  }
+}
+
+function rect(x,y,w,h) {
+  ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+}
+
+function canvasPoint(e) {
+  const b = canvas.getBoundingClientRect();
+  return {x:(e.clientX-b.left)/b.width*W, y:(e.clientY-b.top)/b.height*H};
+}
+
+function isPausePoint(p) {
+  return p.x > W/2-24 && p.x < W/2+24 && p.y > 5 && p.y < 42;
+}
+
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  const p = canvasPoint(e);
+  if (game.mode === "menu" || game.mode === "over") {
+    startOrRestart();
+    return;
+  }
+  if (isPausePoint(p)) {
+    togglePause();
+    return;
+  }
+  if (game.mode === "pause") {
+    togglePause();
+    return;
+  }
+  input.touch = true;
+  input.startX = p.x;
+  input.startY = p.y;
+  input.dx = 0;
+  input.dy = 0;
+}, {passive:false});
+
+canvas.addEventListener("pointermove", e => {
+  if (!input.touch) return;
+  e.preventDefault();
+  const p = canvasPoint(e);
+  const dx = p.x - input.startX;
+  const dy = p.y - input.startY;
+  const len = Math.hypot(dx,dy);
+  const max = 38;
+  const amt = Math.min(max, len);
+  if (len > 0) {
+    input.dx = dx / len * (amt / max);
+    input.dy = dy / len * (amt / max);
+  }
+}, {passive:false});
+
+function endTouch(e) {
+  if (e) e.preventDefault();
+  input.touch = false;
+  input.dx = 0;
+  input.dy = 0;
+}
+canvas.addEventListener("pointerup", endTouch, {passive:false});
+canvas.addEventListener("pointercancel", endTouch, {passive:false});
+canvas.addEventListener("pointerleave", endTouch, {passive:false});
+
+addEventListener("keydown", e => {
+  if (e.code in input.keys || ["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","KeyW","KeyA","KeyS","KeyD"].includes(e.code)) {
+    e.preventDefault();
+    input.keys[e.code] = true;
+    if (game.mode === "menu" || game.mode === "over") startOrRestart();
+  }
+  if (e.code === "Space" || e.code === "Enter") {
+    e.preventDefault();
+    startOrRestart();
+  }
+  if (e.code === "KeyP" || e.code === "Escape") {
+    e.preventDefault();
+    togglePause();
+  }
+});
+
+addEventListener("keyup", e => {
+  input.keys[e.code] = false;
+});
+
+addEventListener("resize", () => { resize(); initScenery(); if (game.mode === "menu") centerGoat(); }, {passive:true});
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now-last)/1000);
+  last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+resize();
+initScenery();
+reset(true);
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

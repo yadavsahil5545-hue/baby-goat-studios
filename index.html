@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Baby Goat Studios</title>
+<style>
+  :root{
+    --ink:#080b1c;
+    --white:#f8fbff;
+    --cloud:#ffffff;
+    --sky-1:#ccecff;
+    --sky-2:#a9b0f7;
+    --sky-3:#315bc8;
+    --violet:#7b5cff;
+    --violet-dark:#392c93;
+    --sand:#f6ec35;
+    --grass:#d8ef4e;
+    --cactus:#09102a;
+    --panel:rgba(255,255,255,.78);
+  }
+
+  *{box-sizing:border-box}
+
+  html{
+    scroll-behavior:smooth;
+    background:#15183f;
+  }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    color:var(--ink);
+    font-family:"Courier New", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing:0;
+    overflow-x:hidden;
+    background:
+      linear-gradient(180deg,var(--sky-1) 0%,var(--sky-2) 43%,var(--sky-3) 72%,var(--grass) 72.5%,var(--sand) 100%);
+  }
+
+  body:before{
+    content:"";
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    z-index:40;
+    background:
+      repeating-linear-gradient(180deg,rgba(255,255,255,.08) 0 1px,rgba(0,0,0,.04) 1px 4px),
+      radial-gradient(circle at 50% 45%,rgba(255,255,255,.14),transparent 35%),
+      radial-gradient(circle at 50% 50%,transparent 42%,rgba(0,0,0,.34) 100%);
+    mix-blend-mode:multiply;
+  }
+
+  a{color:inherit;text-decoration:none}
+
+  .site{
+    position:relative;
+    min-height:100vh;
+    overflow:hidden;
+  }
+
+  .pixel-stars,
+  .pixel-clouds,
+  .mountains,
+  .desert-decor{
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+  }
+
+  .pixel-stars{z-index:0;opacity:.72}
+  .pixel-clouds{z-index:1}
+  .mountains{z-index:2}
+  .desert-decor{z-index:3}
+
+  .star{
+    position:absolute;
+    width:4px;
+    height:4px;
+    background:#fff;
+    box-shadow:0 0 0 2px rgba(255,255,255,.28);
+    animation:twinkle 2.6s steps(2,end) infinite;
+  }
+
+  .star:before,
+  .star:after{
+    content:"";
+    position:absolute;
+    background:#fff;
+  }
+
+  .star:before{left:-6px;top:1px;width:16px;height:2px}
+  .star:after{left:1px;top:-6px;width:2px;height:16px}
+
+  .star.s1{left:28%;top:26%;animation-delay:.1s}
+  .star.s2{left:68%;top:31%;animation-delay:.8s}
+  .star.s3{left:76%;top:21%;animation-delay:1.4s}
+  .star.s4{left:38%;top:16%;animation-delay:2s}
+  .star.s5{left:86%;top:40%;animation-delay:.5s}
+
+  @keyframes twinkle{
+    0%,100%{opacity:.35;transform:scale(.82)}
+    50%{opacity:1;transform:scale(1)}
+  }
+
+  .cloud{
+    position:absolute;
+    width:110px;
+    height:34px;
+    opacity:.82;
+    image-rendering:pixelated;
+    animation:floatCloud 20s linear infinite;
+  }
+
+  .cloud:before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+      linear-gradient(var(--cloud),var(--cloud)) 0 22px/110px 12px no-repeat,
+      linear-gradient(var(--cloud),var(--cloud)) 14px 14px/22px 20px no-repeat,
+      linear-gradient(var(--cloud),var(--cloud)) 36px 4px/40px 30px no-repeat,
+      linear-gradient(var(--cloud),var(--cloud)) 76px 16px/26px 18px no-repeat,
+      linear-gradient(#dcecff,#dcecff) 12px 30px/88px 4px no-repeat;
+  }
+
+  .cloud.c1{left:7%;top:24%;transform:scale(1.18);animation-duration:25s}
+  .cloud.c2{left:79%;top:17%;transform:scale(1.05);animation-duration:28s;animation-delay:-9s}
+  .cloud.c3{left:15%;top:39%;transform:scale(.72);animation-duration:22s;animation-delay:-5s}
+  .cloud.c4{left:87%;top:41%;transform:scale(.8);animation-duration:24s;animation-delay:-14s}
+
+  @keyframes floatCloud{
+    from{margin-left:0}
+    to{margin-left:-70px}
+  }
+
+  .mountain{
+    position:absolute;
+    bottom:24%;
+    width:130px;
+    height:90px;
+    opacity:.42;
+    background:
+      linear-gradient(135deg,transparent 0 48%,#34277e 48% 60%,transparent 60%) 0 0/100% 100%,
+      linear-gradient(45deg,transparent 0 44%,#6d55c4 44% 57%,transparent 57%) 0 0/100% 100%;
+    clip-path:polygon(50% 0,100% 100%,0 100%);
+  }
+
+  .mountain.m1{left:14%;height:72px}
+  .mountain.m2{left:62%;width:160px;height:84px;opacity:.34}
+  .mountain.m3{left:72%;width:90px;height:55px;opacity:.32}
+  .mountain.m4{left:20%;bottom:25%;width:70px;height:45px;opacity:.28}
+
+  .cactus{
+    position:absolute;
+    bottom:16%;
+    width:36px;
+    height:88px;
+    background:var(--cactus);
+    box-shadow:inset 6px 0 #172251,inset -4px 0 #7256d6;
+  }
+
+  .cactus:before,
+  .cactus:after{
+    content:"";
+    position:absolute;
+    background:var(--cactus);
+  }
+
+  .cactus:before{
+    left:-18px;
+    top:38px;
+    width:18px;
+    height:12px;
+    box-shadow:0 -20px 0 -4px var(--cactus);
+  }
+
+  .cactus:after{
+    right:-16px;
+    top:48px;
+    width:16px;
+    height:12px;
+    box-shadow:8px -24px 0 -4px var(--cactus);
+  }
+
+  .cactus.k1{left:6%;height:102px}
+  .cactus.k2{right:9%;height:96px}
+  .cactus.k3{left:82%;height:62px;transform:scale(.8);opacity:.72}
+
+  .ground-line{
+    position:fixed;
+    left:0;
+    right:0;
+    bottom:23%;
+    height:4px;
+    background:var(--ink);
+    z-index:4;
+    pointer-events:none;
+  }
+
+  .noise{
+    position:fixed;
+    inset:0;
+    z-index:5;
+    pointer-events:none;
+    opacity:.1;
+    background-image:
+      radial-gradient(#050711 1px,transparent 1px),
+      radial-gradient(#fff 1px,transparent 1px);
+    background-size:9px 9px,13px 13px;
+    background-position:0 0,4px 7px;
+  }
+
+  header{
+    position:sticky;
+    top:0;
+    z-index:30;
+    backdrop-filter:blur(10px);
+    background:rgba(204,236,255,.78);
+    border-bottom:3px solid rgba(8,11,28,.08);
+    overflow:visible;
+  }
+
+  .nav{
+    width:min(1180px,calc(100% - 32px));
+    margin:auto;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:24px;
+    padding:18px 0;
+    overflow:visible;
+  }
+
+  .brand{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    min-width:max-content;
+    max-width:100%;
+    overflow:visible;
+    font-size:clamp(16px,3vw,30px);
+    font-weight:900;
+    text-transform:uppercase;
+    text-shadow:2px 2px rgba(255,255,255,.55);
+    white-space:nowrap;
+  }
+
+  .goat-mark{
+    width:42px;
+    height:34px;
+    position:relative;
+    flex:0 0 auto;
+  }
+
+  .goat-mark:before{
+    content:"";
+    position:absolute;
+    inset:9px 6px 7px 2px;
+    background:#fff;
+    box-shadow:
+      18px -6px 0 #fff,
+      25px -2px 0 #fff,
+      29px 4px 0 #e2e9ff,
+      8px 16px 0 -2px #e2e9ff,
+      21px 16px 0 -2px #e2e9ff,
+      35px 3px 0 -1px #0a0c18,
+      21px -12px 0 -3px #d9e0f5,
+      28px -14px 0 -3px #d9e0f5,
+      -6px 1px 0 -1px #fff;
+  }
+
+  nav ul{
+    list-style:none;
+    margin:0;
+    padding:0;
+    display:flex;
+    gap:clamp(18px,4vw,54px);
+    align-items:center;
+    font-size:clamp(14px,2vw,22px);
+    font-weight:900;
+    text-transform:uppercase;
+  }
+
+  nav a{
+    position:relative;
+    padding:6px 0;
+  }
+
+  nav a:after{
+    content:"";
+    position:absolute;
+    left:0;
+    right:100%;
+    bottom:0;
+    height:3px;
+    background:var(--ink);
+    transition:right .18s steps(3,end);
+  }
+
+  nav a:hover:after,
+  nav a:focus-visible:after{right:0}
+
+  main{
+    position:relative;
+    z-index:10;
+  }
+
+  .section{
+    width:min(1180px,calc(100% - 32px));
+    margin:auto;
+  }
+
+  .hero{
+    min-height:calc(100vh - 74px);
+    display:grid;
+    place-items:center;
+    padding:66px 0 92px;
+    text-align:center;
+  }
+
+  .hero-inner{
+    width:100%;
+    display:grid;
+    gap:20px;
+    justify-items:center;
+  }
+
+  .eyebrow{
+    color:#fff;
+    font-weight:900;
+    font-size:clamp(17px,2.7vw,28px);
+    text-shadow:2px 2px rgba(8,11,28,.35);
+    text-transform:uppercase;
+  }
+
+  h1{
+    margin:0;
+    font-size:clamp(42px,9.5vw,104px);
+    line-height:.95;
+    text-transform:uppercase;
+    color:var(--ink);
+    text-shadow:
+      4px 4px #fff,
+      8px 8px rgba(75,62,170,.22);
+  }
+
+  .tagline{
+    margin:0;
+    max-width:900px;
+    font-size:clamp(18px,3vw,31px);
+    font-weight:900;
+    color:#fff;
+    text-shadow:3px 3px rgba(8,11,28,.35);
+  }
+
+  .studio-description{
+    margin:0;
+    max-width:850px;
+    font-size:clamp(14px,1.8vw,18px);
+    line-height:1.65;
+    font-weight:800;
+    color:var(--ink);
+    background:rgba(255,255,255,.48);
+    border:3px solid rgba(8,11,28,.18);
+    padding:14px 18px;
+  }
+
+  .hero-goat{
+    position:relative;
+    width:min(286px,74vw);
+    height:122px;
+    margin:4px auto 0;
+    filter:drop-shadow(0 0 13px rgba(255,255,255,.68));
+    animation:goatHop 1.15s steps(3,end) infinite;
+  }
+
+  @keyframes goatHop{
+    0%,100%{transform:translateY(0)}
+    50%{transform:translateY(-9px)}
+  }
+
+  .hero-goat .body{
+    position:absolute;
+    left:58px;
+    top:46px;
+    width:112px;
+    height:44px;
+    background:#fff;
+    box-shadow:
+      14px -18px 0 #fff,
+      88px -24px 0 #fff,
+      108px -16px 0 #fff,
+      124px -5px 0 #e4eaff,
+      -18px 2px 0 -3px #fff,
+      11px 42px 0 -4px #dfe7ff,
+      62px 42px 0 -4px #dfe7ff,
+      100px 34px 0 -5px #dfe7ff,
+      110px -34px 0 -8px #d9e0f5,
+      128px -40px 0 -10px #d9e0f5,
+      130px -17px 0 -11px #0a0c18,
+      142px -4px 0 -12px #0a0c18;
+  }
+
+  .hero-goat .tail{
+    position:absolute;
+    left:42px;
+    top:42px;
+    width:14px;
+    height:14px;
+    background:#fff;
+    box-shadow:-8px -5px 0 -3px #fff;
+    animation:tailWag .75s steps(2,end) infinite;
+  }
+
+  @keyframes tailWag{
+    50%{transform:translateY(-3px)}
+  }
+
+  .hero-goat .dust{
+    position:absolute;
+    left:44px;
+    top:102px;
+    width:6px;
+    height:6px;
+    background:#fff;
+    box-shadow:
+      -16px 7px 0 #fff,
+      18px 8px 0 #fff,
+      36px 3px 0 #fff,
+      58px 10px 0 rgba(255,255,255,.72),
+      82px 6px 0 rgba(255,255,255,.55);
+    animation:dust 1s steps(3,end) infinite;
+  }
+
+  @keyframes dust{
+    50%{opacity:.35;transform:translateX(-12px)}
+  }
+
+  .actions{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:center;
+    gap:14px;
+    margin-top:6px;
+  }
+
+  .pixel-btn{
+    border:0;
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    min-height:48px;
+    padding:12px 18px;
+    color:var(--ink);
+    background:#fff;
+    font:900 16px/1 "Courier New",monospace;
+    text-transform:uppercase;
+    box-shadow:
+      0 0 0 3px var(--ink),
+      inset 0 0 0 3px #fff,
+      inset 0 0 0 6px var(--ink),
+      7px 7px 0 rgba(8,11,28,.18);
+    transition:transform .12s steps(2,end),box-shadow .12s steps(2,end),background .12s steps(2,end);
+  }
+
+  .pixel-btn:hover,
+  .pixel-btn:focus-visible{
+    transform:translate(-2px,-2px);
+    box-shadow:
+      0 0 0 3px var(--ink),
+      inset 0 0 0 3px #fff,
+      inset 0 0 0 6px var(--ink),
+      10px 10px 0 rgba(8,11,28,.2);
+  }
+
+  .pixel-btn.dark{
+    color:#fff;
+    background:var(--ink);
+    box-shadow:
+      0 0 0 3px #fff,
+      inset 0 0 0 3px var(--ink),
+      inset 0 0 0 6px #fff,
+      7px 7px 0 rgba(8,11,28,.18);
+  }
+
+  .play-btn{
+    min-width:176px;
+    min-height:58px;
+    font-size:24px;
+    background:#d9ee42;
+  }
+
+  .work,
+  .games{
+    padding:76px 0 74px;
+  }
+
+  .section-heading{
+    display:flex;
+    align-items:end;
+    justify-content:space-between;
+    gap:18px;
+    margin-bottom:28px;
+  }
+
+  h2{
+    margin:0;
+    font-size:clamp(30px,6vw,62px);
+    line-height:1;
+    text-transform:uppercase;
+    color:var(--ink);
+    text-shadow:3px 3px rgba(255,255,255,.65);
+  }
+
+  .section-kicker{
+    margin:0;
+    max-width:560px;
+    font-weight:900;
+    line-height:1.45;
+    color:#fff;
+    text-shadow:2px 2px rgba(8,11,28,.28);
+  }
+
+  .work-grid,
+  .game-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:16px;
+  }
+
+  .work-card,
+  .game-card{
+    min-height:218px;
+    display:flex;
+    flex-direction:column;
+    justify-content:space-between;
+    padding:20px;
+    background:rgba(255,255,255,.78);
+    border:4px solid var(--ink);
+    box-shadow:8px 8px 0 rgba(8,11,28,.18);
+    transition:transform .16s steps(3,end),background .16s steps(3,end);
+    position:relative;
+    overflow:hidden;
+  }
+
+  .work-card:hover,
+  .game-card:hover,
+  .game-card:focus-visible{
+    transform:translateY(-8px);
+    background:#fff;
+  }
+
+  .work-card:before,
+  .game-card:before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+      radial-gradient(circle at 80% 12%,rgba(123,92,255,.22),transparent 28%),
+      linear-gradient(180deg,rgba(204,236,255,.45),rgba(246,236,53,.18));
+    pointer-events:none;
+  }
+
+  .work-card > *,
+  .game-card > *{position:relative}
+
+  .pixel-icon{
+    width:76px;
+    height:76px;
+    margin-bottom:22px;
+    position:relative;
+  }
+
+  .pixel-icon:before{
+    content:"";
+    position:absolute;
+    inset:14px;
+    background:var(--ink);
+    box-shadow:
+      12px -12px 0 #7b5cff,
+      24px 0 0 #d9ee42,
+      0 24px 0 #75d1ff,
+      28px 28px 0 #fff,
+      0 0 0 4px #fff;
+  }
+
+  .work-card h3,
+  .game-card h3{
+    margin:0 0 10px;
+    font-size:22px;
+    text-transform:uppercase;
+  }
+
+  .work-card p,
+  .game-card p{
+    margin:0;
+    font-size:14px;
+    font-weight:700;
+    line-height:1.45;
+  }
+
+  .game-grid{
+    grid-template-columns:repeat(5,1fr);
+  }
+
+  .game-card{
+    min-height:222px;
+  }
+
+  .game-icon{
+    width:100%;
+    height:82px;
+    position:relative;
+  }
+
+  .mini-goat,
+  .mini-cactus,
+  .mini-road,
+  .mini-stack,
+  .mini-dash{
+    position:absolute;
+    image-rendering:pixelated;
+  }
+
+  .mini-goat{
+    left:12px;
+    top:30px;
+    width:52px;
+    height:26px;
+    background:#fff;
+    box-shadow:
+      28px -9px 0 #fff,
+      42px -4px 0 #fff,
+      48px 2px 0 #e4eaff,
+      8px 24px 0 -3px #dfe7ff,
+      28px 24px 0 -3px #dfe7ff,
+      46px -8px 0 -6px #0a0c18,
+      -8px 0 0 -2px #fff;
+  }
+
+  .mini-cactus{
+    right:12px;
+    bottom:12px;
+    width:16px;
+    height:46px;
+    background:var(--cactus);
+    box-shadow:inset 4px 0 #172251,inset -2px 0 #7256d6;
+  }
+
+  .mini-cactus:before,
+  .mini-cactus:after{
+    content:"";
+    position:absolute;
+    background:var(--cactus);
+  }
+
+  .mini-cactus:before{left:-9px;top:20px;width:9px;height:7px}
+  .mini-cactus:after{right:-8px;top:26px;width:8px;height:7px}
+
+  .mini-stack{
+    left:20px;
+    bottom:8px;
+    width:82px;
+    height:16px;
+    background:#d9ee42;
+    box-shadow:
+      14px -18px 0 #fff,
+      2px -36px 0 #b99bff,
+      22px -54px 0 #75d1ff,
+      10px -72px 0 #fff,
+      0 0 0 3px var(--ink),
+      14px -18px 0 3px var(--ink),
+      2px -36px 0 3px var(--ink),
+      22px -54px 0 3px var(--ink),
+      10px -72px 0 3px var(--ink);
+  }
+
+  .mini-road{
+    left:0;
+    right:0;
+    top:36px;
+    height:28px;
+    background:#34344f;
+    box-shadow:0 0 0 3px var(--ink);
+  }
+
+  .mini-road:before{
+    content:"";
+    position:absolute;
+    left:12px;
+    top:13px;
+    width:26px;
+    height:3px;
+    background:#f6ee53;
+    box-shadow:44px 0 0 #f6ee53,88px 0 0 #f6ee53;
+  }
+
+  .mini-road:after{
+    content:"";
+    position:absolute;
+    right:16px;
+    top:7px;
+    width:42px;
+    height:14px;
+    background:#75d1ff;
+    box-shadow:0 0 0 3px var(--ink),8px 11px 0 -4px var(--ink),28px 11px 0 -4px var(--ink);
+  }
+
+  .mini-dash{
+    left:50%;
+    top:50%;
+    width:10px;
+    height:10px;
+    background:#7b5cff;
+    box-shadow:
+      -42px -26px 0 4px var(--cactus),
+      46px -18px 0 5px #151a31,
+      -26px 32px 0 4px #151a31,
+      34px 28px 0 4px var(--cactus);
+  }
+
+  .play-label{
+    margin-top:18px;
+    font-size:13px;
+    font-weight:900;
+    text-transform:uppercase;
+  }
+
+  .about-wrap{
+    padding:76px 0 96px;
+  }
+
+  .about-panel{
+    background:rgba(255,255,255,.78);
+    border:4px solid var(--ink);
+    box-shadow:10px 10px 0 rgba(8,11,28,.18);
+    padding:clamp(20px,5vw,48px);
+    position:relative;
+    overflow:hidden;
+  }
+
+  .about-panel:before{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:
+      linear-gradient(90deg,rgba(123,92,255,.12),transparent 34%,rgba(217,238,66,.18)),
+      radial-gradient(circle at 12% 8%,rgba(255,255,255,.75),transparent 18%);
+    pointer-events:none;
+  }
+
+  .about-panel > *{position:relative}
+
+  .about-copy{
+    display:grid;
+    gap:18px;
+    font-size:clamp(15px,2vw,18px);
+    line-height:1.75;
+    font-weight:700;
+  }
+
+  .about-copy p{margin:0}
+
+  .about-subgrid{
+    display:grid;
+    grid-template-columns:1.15fr .85fr;
+    gap:24px;
+    margin-top:34px;
+  }
+
+  .about-box{
+    background:rgba(8,11,28,.88);
+    color:#fff;
+    border:4px solid var(--ink);
+    padding:24px;
+    box-shadow:6px 6px 0 rgba(8,11,28,.16);
+  }
+
+  .about-box.light{
+    color:var(--ink);
+    background:rgba(255,255,255,.75);
+  }
+
+  .about-box h3,
+  .contact-note h3{
+    margin:0 0 16px;
+    font-size:clamp(22px,4vw,34px);
+    text-transform:uppercase;
+    color:inherit;
+  }
+
+  .service-list{
+    list-style:none;
+    padding:0;
+    margin:0;
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:10px;
+  }
+
+  .service-list li{
+    min-height:36px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-weight:900;
+    line-height:1.25;
+  }
+
+  .service-list li:before{
+    content:"";
+    width:10px;
+    height:10px;
+    flex:0 0 auto;
+    background:#d9ee42;
+    box-shadow:0 0 0 3px #fff;
+  }
+
+  .contact-note{
+    margin-top:24px;
+    background:rgba(217,238,66,.7);
+    border:4px solid var(--ink);
+    padding:22px;
+    font-weight:800;
+    line-height:1.7;
+  }
+
+  .contact-note p{
+    margin:0 0 12px;
+  }
+
+  .contact-note p:last-child{margin-bottom:0}
+
+  footer{
+    position:relative;
+    z-index:10;
+    padding:28px 0 38px;
+    text-align:center;
+    font-weight:900;
+    color:var(--ink);
+  }
+
+  .footer-inner{
+    width:min(1180px,calc(100% - 32px));
+    margin:auto;
+    border-top:4px solid var(--ink);
+    padding-top:24px;
+  }
+
+  @media (max-width:1080px){
+    .game-grid{grid-template-columns:repeat(2,1fr)}
+    .work-grid{grid-template-columns:repeat(2,1fr)}
+    .about-subgrid{grid-template-columns:1fr}
+  }
+
+  @media (max-width:720px){
+    .nav{
+      align-items:flex-start;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .brand{
+      width:100%;
+      font-size:clamp(15px,5vw,22px);
+    }
+
+    .goat-mark{
+      width:36px;
+      transform:scale(.9);
+      transform-origin:left center;
+    }
+
+    nav{
+      width:100%;
+    }
+
+    nav ul{
+      width:100%;
+      justify-content:space-between;
+      gap:12px;
+      font-size:15px;
+    }
+
+    .cloud.c1{
+      left:58%;
+      top:24%;
+      transform:scale(.75);
+    }
+
+    .hero{
+      min-height:auto;
+      padding:54px 0 72px;
+    }
+
+    .studio-description{
+      padding:12px 14px;
+    }
+
+    .section-heading{
+      display:grid;
+    }
+
+    .game-grid,
+    .work-grid{
+      grid-template-columns:1fr;
+    }
+
+    .game-card,
+    .work-card{
+      min-height:210px;
+    }
+
+    .service-list{grid-template-columns:1fr}
+
+    .pixel-btn{
+      width:min(100%,280px);
+    }
+
+    .actions{width:100%}
+  }
+
+  @media (max-width:390px){
+    .brand{
+      font-size:14px;
+      gap:8px;
+    }
+
+    .goat-mark{
+      width:30px;
+      transform:scale(.78);
+    }
+
+    nav ul{
+      font-size:13px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="site">
+  <div class="pixel-stars" aria-hidden="true">
+    <span class="star s1"></span>
+    <span class="star s2"></span>
+    <span class="star s3"></span>
+    <span class="star s4"></span>
+    <span class="star s5"></span>
+  </div>
+
+  <div class="pixel-clouds" aria-hidden="true">
+    <span class="cloud c1"></span>
+    <span class="cloud c2"></span>
+    <span class="cloud c3"></span>
+    <span class="cloud c4"></span>
+  </div>
+
+  <div class="mountains" aria-hidden="true">
+    <span class="mountain m1"></span>
+    <span class="mountain m2"></span>
+    <span class="mountain m3"></span>
+    <span class="mountain m4"></span>
+  </div>
+
+  <div class="desert-decor" aria-hidden="true">
+    <span class="cactus k1"></span>
+    <span class="cactus k2"></span>
+    <span class="cactus k3"></span>
+  </div>
+
+  <div class="ground-line" aria-hidden="true"></div>
+  <div class="noise" aria-hidden="true"></div>
+
+  <header>
+    <div class="nav">
+      <a class="brand" href="#home" aria-label="Baby Goat Studios home">
+        <span class="goat-mark" aria-hidden="true"></span>
+        <span>BABY GOAT STUDIOS</span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <ul>
+          <li><a href="#home">Home</a></li>
+          <li><a href="#games">Games</a></li>
+          <li><a href="#about">About</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero section" id="home">
+      <div class="hero-inner">
+        <p class="eyebrow">DESIGN &bull; BRANDING &bull; ANIMATION</p>
+        <h1>BABY GOAT STUDIOS</h1>
+        <p class="tagline">Crafting Visual Identities That Leave A Lasting Impression.</p>
+        <p class="studio-description">Baby Goat Studios is a creative design studio focused on branding, graphic design, visual storytelling, and digital experiences. We transform ideas into memorable visuals through thoughtful design and creativity.</p>
+
+        <div class="hero-goat" aria-hidden="true">
+          <span class="tail"></span>
+          <span class="body"></span>
+          <span class="dust"></span>
+        </div>
+
+        <button class="pixel-btn play-btn" type="button" id="playRandom">PLAY</button>
+
+        <div class="actions">
+          <a class="pixel-btn dark" href="#work">VIEW OUR WORK</a>
+          <a class="pixel-btn" href="#work">EXPLORE PROJECTS</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="work section" id="work">
+      <div class="section-heading">
+        <h2>Selected Work</h2>
+        <p class="section-kicker">Creative systems, polished graphics, and expressive brand worlds built with a crisp pixel heart.</p>
+      </div>
+
+      <div class="work-grid">
+        <article class="work-card">
+          <div class="pixel-icon" aria-hidden="true"></div>
+          <div>
+            <h3>Brand Identity</h3>
+            <p>Distinct visual systems with memorable marks, color direction, type styling, and consistent brand personality.</p>
+          </div>
+        </article>
+
+        <article class="work-card">
+          <div class="pixel-icon" aria-hidden="true"></div>
+          <div>
+            <h3>Logo Design</h3>
+            <p>Clean, recognizable logo concepts crafted to feel flexible, premium, and ready for modern digital use.</p>
+          </div>
+        </article>
+
+        <article class="work-card">
+          <div class="pixel-icon" aria-hidden="true"></div>
+          <div>
+            <h3>Visual Storytelling</h3>
+            <p>Creative graphics and art direction that help ideas communicate clearly, emotionally, and visually.</p>
+          </div>
+        </article>
+
+        <article class="work-card">
+          <div class="pixel-icon" aria-hidden="true"></div>
+          <div>
+            <h3>Social Creatives</h3>
+            <p>Scroll-ready design assets, campaign visuals, and promotional graphics with strong visual impact.</p>
+          </div>
+        </article>
+
+        <article class="work-card">
+          <div class="pixel-icon" aria-hidden="true"></div>
+          <div>
+            <h3>Creative Direction</h3>
+            <p>Concept-driven visual guidance for brands that need a focused look, tone, and design language.</p>
+          </div>
+        </article>
+
+        <article class="work-card">
+          <div class="pixel-icon" aria-hidden="true"></div>
+          <div>
+            <h3>Digital Design</h3>
+            <p>Modern layouts, digital graphics, and experimental creative systems shaped for memorable experiences.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="games section" id="games">
+      <div class="section-heading">
+        <h2>Pixel Playground</h2>
+        <p class="section-kicker">A hidden playful corner of the site. These tiny goat adventures are just for fun.</p>
+      </div>
+
+      <div class="game-grid">
+        <a class="game-card" href="flappy-goat.html">
+          <div class="game-icon">
+            <span class="mini-goat"></span>
+            <span class="mini-cactus"></span>
+          </div>
+          <div>
+            <h3>Flappy Goat</h3>
+            <p>Tap through cactus gaps in a dreamy pixel desert sky.</p>
+            <div class="play-label">Launch</div>
+          </div>
+        </a>
+
+        <a class="game-card" href="goat-stack.html">
+          <div class="game-icon">
+            <span class="mini-stack"></span>
+          </div>
+          <div>
+            <h3>Goat Stack</h3>
+            <p>Drop clean blocks and build a tiny tower with pixel precision.</p>
+            <div class="play-label">Launch</div>
+          </div>
+        </a>
+
+        <a class="game-card" href="goat-runner.html">
+          <div class="game-icon">
+            <span class="mini-goat"></span>
+            <span class="mini-cactus"></span>
+          </div>
+          <div>
+            <h3>Goat Runner</h3>
+            <p>Hop hazards, cross bright sand, and chase a quick high score.</p>
+            <div class="play-label">Launch</div>
+          </div>
+        </a>
+
+        <a class="game-card" href="goat-crossy-road.html">
+          <div class="game-icon">
+            <span class="mini-road"></span>
+          </div>
+          <div>
+            <h3>Goat Crossy Road</h3>
+            <p>Step lane by lane through traffic, roads, and desert trails.</p>
+            <div class="play-label">Launch</div>
+          </div>
+        </a>
+
+        <a class="game-card" href="goat-dash-arena.html">
+          <div class="game-icon">
+            <span class="mini-dash"></span>
+            <span class="mini-goat"></span>
+          </div>
+          <div>
+            <h3>Goat Dash Arena</h3>
+            <p>Dodge incoming hazards from every side in a tiny survival arena.</p>
+            <div class="play-label">Launch</div>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <section class="about-wrap section" id="about">
+      <div class="about-panel">
+        <div class="section-heading">
+          <h2>About Baby Goat Studios</h2>
+          <p class="section-kicker">A creative pixel-minded studio for identities, visuals, and brand worlds with charm.</p>
+        </div>
+
+        <div class="about-copy">
+          <p>Baby Goat Studios is a creative design studio focused on building unique visual identities, memorable branding experiences, and modern digital designs. We believe that great design is more than just appearance; it is a powerful way to communicate ideas, tell stories, and create meaningful connections.</p>
+
+          <p>Our goal is to help brands, creators, startups, and businesses stand out through thoughtful design solutions. From visual identity systems and branding concepts to digital graphics, creative direction, and design experimentation, we approach every project with creativity, attention to detail, and a passion for quality.</p>
+
+          <p>Inspired by retro aesthetics, modern digital culture, and artistic innovation, Baby Goat Studios combines imagination with functionality to create designs that feel distinctive, engaging, and timeless. Every project is treated as an opportunity to transform ideas into visuals that leave a lasting impression.</p>
+
+          <p>Whether we are exploring new concepts, developing brand identities, creating promotional graphics, or experimenting with fresh creative styles, our mission remains the same: to produce work that is meaningful, memorable, and visually impactful.</p>
+
+          <p>We are constantly learning, improving, and pushing creative boundaries while building a portfolio that reflects originality, craftsmanship, and dedication to design excellence.</p>
+        </div>
+
+        <div class="about-subgrid">
+          <div class="about-box">
+            <h3>What We Do</h3>
+            <ul class="service-list">
+              <li>Brand Identity Design</li>
+              <li>Logo Design</li>
+              <li>Graphic Design</li>
+              <li>Social Media Creatives</li>
+              <li>Visual Storytelling</li>
+              <li>Creative Direction</li>
+              <li>Digital Design</li>
+              <li>Marketing Graphics</li>
+              <li>Design Concepts</li>
+              <li>Experimental Creative Projects</li>
+            </ul>
+          </div>
+
+          <div class="about-box light">
+            <h3>Our Vision</h3>
+            <p>Baby Goat Studios aims to build creative, recognizable, and meaningful visual experiences that help ideas grow into memorable brands. Our vision is to shape design work that feels expressive, clear, and lasting, giving each concept a distinct personality while keeping every visual choice purposeful, polished, and ready to connect with the right audience.</p>
+          </div>
+        </div>
+
+        <div class="contact-note">
+          <h3>Contact</h3>
+          <p>We are currently in a testing and development phase as we continue to improve our website and creative portfolio.</p>
+          <p>Contact information and project inquiry options will be available in a future update.</p>
+          <p>Thank you for visiting Baby Goat Studios and supporting our creative journey.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      BABY GOAT STUDIOS &copy; 2026
+    </div>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const games = [
+    "flappy-goat.html",
+    "goat-stack.html",
+    "goat-runner.html",
+    "goat-crossy-road.html",
+    "goat-dash-arena.html"
+  ];
+
+  document.getElementById("playRandom").addEventListener("click", () => {
+    window.location.href = games[Math.floor(Math.random() * games.length)];
+  });
+})();
+</script>
+</body>
+</html>

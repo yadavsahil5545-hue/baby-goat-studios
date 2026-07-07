@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Baby Goat Studios - Goat Stack</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101432;touch-action:none}
+  canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;background:#111434}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Baby Goat Studios Goat Stack"></canvas>
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d", { alpha:false });
+  ctx.imageSmoothingEnabled = false;
+
+  let W = 480, H = 270, DPR = 1;
+  const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+  const rand = (a,b) => a + Math.random() * (b-a);
+  const irand = (a,b) => Math.floor(rand(a,b+1));
+  const sign = v => v < 0 ? -1 : 1;
+
+  const storeKey = "baby-goat-studios-goat-stack-best-v1";
+
+  const state = {
+    mode:"menu",
+    time:0,
+    scroll:0,
+    scrollTarget:0,
+    score:0,
+    best:Number(localStorage.getItem(storeKey) || 0),
+    combo:0,
+    shake:0,
+    flash:0,
+    transition:0,
+    night:0,
+    speed:96,
+    perfectText:0
+  };
+
+  const world = {
+    blockH:18,
+    baseY:0,
+    camera:0,
+    blocks:[],
+    moving:null,
+    falling:[],
+    particles:[],
+    clouds:[],
+    stars:[],
+    mountains:[],
+    cacti:[]
+  };
+
+  const goat = { x:0, y:0, bob:0, blink:0 };
+
+  const glyphs = {
+    "A":["01110","10001","10001","11111","10001","10001","10001"],
+    "B":["11110","10001","10001","11110","10001","10001","11110"],
+    "C":["01111","10000","10000","10000","10000","10000","01111"],
+    "D":["11110","10001","10001","10001","10001","10001","11110"],
+    "E":["11111","10000","10000","11110","10000","10000","11111"],
+    "F":["11111","10000","10000","11110","10000","10000","10000"],
+    "G":["01111","10000","10000","10111","10001","10001","01111"],
+    "H":["10001","10001","10001","11111","10001","10001","10001"],
+    "I":["11111","00100","00100","00100","00100","00100","11111"],
+    "J":["00111","00010","00010","00010","00010","10010","01100"],
+    "K":["10001","10010","10100","11000","10100","10010","10001"],
+    "L":["10000","10000","10000","10000","10000","10000","11111"],
+    "M":["10001","11011","10101","10101","10001","10001","10001"],
+    "N":["10001","11001","10101","10011","10001","10001","10001"],
+    "O":["01110","10001","10001","10001","10001","10001","01110"],
+    "P":["11110","10001","10001","11110","10000","10000","10000"],
+    "Q":["01110","10001","10001","10001","10101","10010","01101"],
+    "R":["11110","10001","10001","11110","10100","10010","10001"],
+    "S":["01111","10000","10000","01110","00001","00001","11110"],
+    "T":["11111","00100","00100","00100","00100","00100","00100"],
+    "U":["10001","10001","10001","10001","10001","10001","01110"],
+    "V":["10001","10001","10001","10001","10001","01010","00100"],
+    "W":["10001","10001","10001","10101","10101","10101","01010"],
+    "X":["10001","10001","01010","00100","01010","10001","10001"],
+    "Y":["10001","10001","01010","00100","00100","00100","00100"],
+    "Z":["11111","00001","00010","00100","01000","10000","11111"],
+    "0":["01110","10001","10011","10101","11001","10001","01110"],
+    "1":["00100","01100","00100","00100","00100","00100","01110"],
+    "2":["01110","10001","00001","00010","00100","01000","11111"],
+    "3":["11110","00001","00001","01110","00001","00001","11110"],
+    "4":["10010","10010","10010","11111","00010","00010","00010"],
+    "5":["11111","10000","10000","11110","00001","00001","11110"],
+    "6":["01110","10000","10000","11110","10001","10001","01110"],
+    "7":["11111","00001","00010","00100","01000","01000","01000"],
+    "8":["01110","10001","10001","01110","10001","10001","01110"],
+    "9":["01110","10001","10001","01111","00001","00001","01110"],
+    "-":["00000","00000","00000","11111","00000","00000","00000"],
+    "+":["00000","00100","00100","11111","00100","00100","00000"],
+    ":":["00000","00100","00100","00000","00100","00100","00000"],
+    ".":["00000","00000","00000","00000","00000","00100","00100"],
+    "!":["00100","00100","00100","00100","00100","00000","00100"],
+    " ":["000","000","000","000","000","000","000"]
+  };
+
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    const vw = Math.max(1, innerWidth);
+    const vh = Math.max(1, innerHeight);
+    const aspect = vw / vh;
+    H = aspect < .74 ? 360 : aspect < 1.12 ? 306 : 270;
+    W = Math.round(H * aspect);
+    W = clamp(W, 310, 650);
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = vw + "px";
+    canvas.style.height = vh + "px";
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    ctx.imageSmoothingEnabled = false;
+    world.baseY = groundY() - 8;
+  }
+
+  function groundY() { return H - Math.max(48, Math.round(H * .19)); }
+
+  function initScenery() {
+    world.clouds.length = 0;
+    world.stars.length = 0;
+    world.mountains.length = 0;
+    world.cacti.length = 0;
+
+    for (let i=0;i<13;i++) world.clouds.push({x:rand(0,W),y:rand(22,H*.42),s:rand(.7,1.55),v:rand(4,14)});
+    for (let i=0;i<54;i++) world.stars.push({x:rand(0,W),y:rand(8,groundY()-24),a:rand(.22,1),p:rand(0,9),s:Math.random()<.18?2:1});
+    for (let i=0;i<12;i++) world.mountains.push({x:i*76+rand(-24,24),w:rand(54,120),h:rand(26,75),shade:Math.random()});
+    for (let i=0;i<8;i++) world.cacti.push({x:i*112+rand(10,70),h:rand(34,84),w:rand(16,25),kind:irand(0,3)});
+  }
+
+  function resetGame(toMenu=false) {
+    state.score = 0;
+    state.combo = 0;
+    state.speed = 96;
+    state.scroll = 0;
+    state.scrollTarget = 0;
+    state.shake = 0;
+    state.flash = 0;
+    state.perfectText = 0;
+    world.camera = 0;
+    world.falling.length = 0;
+    world.particles.length = 0;
+    world.blocks.length = 0;
+
+    const startW = clamp(W * .44, 120, 190);
+    const base = {
+      x: W / 2 - startW / 2,
+      y: 0,
+      w: startW,
+      h: world.blockH,
+      color:"#d9ee42",
+      edge:"#0a0d1d",
+      shade:"#f6ef3e"
+    };
+    world.blocks.push(base);
+    spawnMoving();
+    state.mode = toMenu ? "menu" : "play";
+    state.transition = 1;
+  }
+
+  function spawnMoving() {
+    const prev = world.blocks[world.blocks.length - 1];
+    const level = world.blocks.length;
+    const dir = level % 2 ? 1 : -1;
+    const margin = Math.max(36, prev.w * .3);
+    world.moving = {
+      x: dir > 0 ? -prev.w - margin : W + margin,
+      y: level * world.blockH,
+      w: prev.w,
+      h: world.blockH,
+      dir,
+      vx: dir * (state.speed + Math.min(118, level * 5.4)),
+      color: blockColor(level),
+      edge:"#090b1a",
+      shade: level % 2 ? "#ffffff" : "#b8fff0",
+      placed:false
+    };
+    state.scrollTarget = Math.max(0, level * world.blockH - H * .47);
+  }
+
+  function blockColor(i) {
+    const pal = ["#ffffff","#c7f7ff","#b99bff","#8b78ff","#fffdf4","#d9ee42","#75d1ff","#efe7ff"];
+    return pal[i % pal.length];
+  }
+
+  function placeBlock() {
+    if (state.mode === "menu") {
+      resetGame(false);
+      return;
+    }
+    if (state.mode === "over") {
+      resetGame(false);
+      return;
+    }
+    if (state.mode !== "play" || !world.moving) return;
+
+    const cur = world.moving;
+    const prev = world.blocks[world.blocks.length - 1];
+    const left = Math.max(cur.x, prev.x);
+    const right = Math.min(cur.x + cur.w, prev.x + prev.w);
+    let overlap = right - left;
+    const delta = cur.x - prev.x;
+    const perfectLimit = Math.max(4, Math.min(11, prev.w * .08));
+    let perfect = Math.abs(delta) <= perfectLimit;
+
+    if (perfect) {
+      overlap = prev.w;
+      cur.x = prev.x;
+      state.combo++;
+      state.score += 1 + Math.min(8, state.combo);
+      state.perfectText = .75;
+      state.flash = .18;
+      emitSparkles(cur.x + cur.w/2, screenY(cur.y) - 8, 22, "#ffffff");
+    } else {
+      state.combo = 0;
+      state.score += 1;
+    }
+
+    if (overlap <= 4) {
+      lose();
+      return;
+    }
+
+    if (!perfect) {
+      const cutLeft = cur.x < prev.x;
+      const cutW = Math.abs(delta);
+      const cutX = cutLeft ? cur.x : right;
+      addFalling(cutX, cur.y, cutW, cur.h, cur.color, sign(delta));
+      spawnDust(screenX(cutX + cutW/2), screenY(cur.y) + 3, 16);
+    }
+
+    cur.x = left;
+    cur.w = overlap;
+    cur.placed = true;
+    world.blocks.push({
+      x:cur.x,y:cur.y,w:cur.w,h:cur.h,
+      color:cur.color,edge:cur.edge,shade:cur.shade
+    });
+    spawnDust(screenX(cur.x + cur.w/2), screenY(cur.y) + 3, perfect ? 18 : 10);
+    state.shake = perfect ? 2 : 4;
+    state.speed = Math.min(230, state.speed + 4.6);
+    if (state.score > state.best) {
+      state.best = state.score;
+      localStorage.setItem(storeKey, String(state.best));
+    }
+    spawnMoving();
+  }
+
+  function lose() {
+    state.mode = "over";
+    state.shake = 16;
+    state.flash = 1;
+    state.combo = 0;
+    if (world.moving) addFalling(world.moving.x, world.moving.y, world.moving.w, world.moving.h, world.moving.color, world.moving.dir);
+    world.moving = null;
+    emitSparkles(W/2, H*.42, 38, "#f8fbff");
+  }
+
+  function addFalling(x,y,w,h,color,dir) {
+    world.falling.push({
+      x,y,w,h,color,edge:"#090b1a",shade:"#ffffff",
+      vx:dir * rand(55,100),vy:rand(-45,-14),rot:0,vr:dir*rand(1.5,3.2),life:1.8
+    });
+  }
+
+  function spawnDust(x,y,n) {
+    for (let i=0;i<n;i++) world.particles.push({
+      x:x+rand(-10,10), y:y+rand(-5,5),
+      vx:rand(-42,42), vy:rand(-70,-8),
+      life:rand(.32,.85), max:1, size:irand(1,3),
+      color:Math.random()<.55 ? "#ffffff" : "#d9ee42"
+    });
+  }
+
+  function emitSparkles(x,y,n,color) {
+    for (let i=0;i<n;i++) world.particles.push({
+      x:x+rand(-18,18), y:y+rand(-14,14),
+      vx:rand(-64,64), vy:rand(-92,16),
+      life:rand(.35,1.05), max:1, size:Math.random()<.25?2:1,
+      color:Math.random()<.7 ? color : "#c7f7ff",
+      sparkle:true
+    });
+  }
+
+  function update(dt) {
+    state.time += dt;
+    state.night = (Math.sin(state.time * .04) + 1) * .5;
+    state.scroll += dt * 18;
+    state.shake = Math.max(0, state.shake - dt * 22);
+    state.flash = Math.max(0, state.flash - dt * 4.2);
+    state.transition = Math.max(0, state.transition - dt * 2.6);
+    state.perfectText = Math.max(0, state.perfectText - dt * 1.8);
+
+    for (const c of world.clouds) {
+      c.x -= c.v * dt;
+      if (c.x < -100) { c.x = W + rand(25,110); c.y = rand(22,H*.42); c.s = rand(.7,1.55); }
+    }
+
+    if (Math.random() < dt * 5) {
+      world.particles.push({
+        x:rand(0,W), y:rand(12,groundY()-22), vx:rand(-7,7), vy:rand(-18,-2),
+        life:rand(.5,1.3), max:1, size:Math.random()<.25?2:1,
+        color:"#fffdf4", sparkle:true
+      });
+    }
+
+    world.camera += (state.scrollTarget - world.camera) * clamp(dt * 6.4, 0, 1);
+
+    if (state.mode === "menu") {
+      goat.x = W/2;
+      goat.y = groundY() - 56 + Math.sin(state.time*3.1) * 4;
+      world.moving && (world.moving.x += world.moving.vx * dt);
+      if (world.moving) bounceMoving(world.moving);
+      if (Math.random() < dt * 9) spawnDust(W/2-22, goat.y+19, 1);
+    }
+
+    if (state.mode === "play" && world.moving) {
+      world.moving.x += world.moving.vx * dt;
+      bounceMoving(world.moving);
+      const topBlock = world.blocks[world.blocks.length-1];
+      goat.x += ((topBlock.x + topBlock.w/2) - goat.x) * clamp(dt*7,0,1);
+      goat.y += (screenY(topBlock.y) - 28 - goat.y) * clamp(dt*8,0,1);
+      if (Math.random() < dt * 11) spawnDust(goat.x-18, goat.y+19, 1);
+    }
+
+    for (let i=world.falling.length-1;i>=0;i--) {
+      const f = world.falling[i];
+      f.life -= dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.vy -= 270 * dt;
+      f.rot += f.vr * dt;
+      if (screenY(f.y) > H + 80 || f.life <= 0) world.falling.splice(i,1);
+    }
+
+    for (let i=world.particles.length-1;i>=0;i--) {
+      const p = world.particles[i];
+      p.life -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 80 * dt;
+      if (p.life <= 0) world.particles.splice(i,1);
+    }
+  }
+
+  function bounceMoving(b) {
+    const pad = 16;
+    if (b.x <= pad && b.vx < 0) { b.x = pad; b.vx *= -1; }
+    if (b.x + b.w >= W - pad && b.vx > 0) { b.x = W - pad - b.w; b.vx *= -1; }
+  }
+
+  function screenY(worldY) {
+    return world.baseY - worldY + world.camera;
+  }
+
+  function screenX(worldX) {
+    return worldX;
+  }
+
+  function render() {
+    const ox = state.shake ? irand(-state.shake,state.shake) : 0;
+    const oy = state.shake ? irand(-state.shake,state.shake) : 0;
+    ctx.save();
+    ctx.translate(ox, oy);
+    drawSky();
+    drawStars();
+    drawClouds();
+    drawMountains();
+    drawDesert();
+    drawCacti();
+    drawStack();
+    drawGoat(goat.x || W/2, goat.y || groundY()-60);
+    drawParticles();
+    drawCRT();
+    drawUI();
+    if (state.flash > 0) {
+      ctx.globalAlpha = state.flash * .32;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-5,-5,W+10,H+10);
+      ctx.globalAlpha = 1;
+    }
+    if (state.transition > 0) {
+      ctx.globalAlpha = state.transition;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0,0,W,H);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  function drawSky() {
+    const n = state.night;
+    const g = ctx.createLinearGradient(0,0,0,groundY());
+    g.addColorStop(0, mix([177,224,252],[19,20,74], n));
+    g.addColorStop(.46, mix([147,125,238],[64,48,158], n));
+    g.addColorStop(1, mix([31,74,194],[20,34,106], n));
+    ctx.fillStyle = g;
+    ctx.fillRect(-5,-5,W+10,H+10);
+
+    const glow = ctx.createRadialGradient(W*.52,H*.44,8,W*.52,H*.44,W*.68);
+    glow.addColorStop(0,"rgba(255,255,255,.20)");
+    glow.addColorStop(.44,"rgba(171,137,255,.15)");
+    glow.addColorStop(1,"rgba(0,0,0,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0,0,W,groundY());
+
+    ctx.globalAlpha = .08;
+    for (let y=0;y<groundY();y+=3) {
+      ctx.fillStyle = y % 6 === 0 ? "#ffffff" : "#050718";
+      ctx.fillRect(0,y,W,1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function mix(a,b,t) {
+    return `rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;
+  }
+
+  function drawStars() {
+    for (const s of world.stars) {
+      const tw = (Math.sin(state.time*3 + s.p) + 1) * .5;
+      ctx.globalAlpha = (.2 + state.night*.65) * s.a * (.55 + tw*.55);
+      ctx.fillStyle = "#fffdf7";
+      let x = (s.x - state.scroll*.022) % (W+30);
+      if (x < -5) x += W+30;
+      if (s.s === 2) {
+        rect(x,s.y,2,2); rect(x-2,s.y+1,6,1); rect(x+1,s.y-2,1,6);
+      } else rect(x,s.y,1,1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawClouds() {
+    for (const c of world.clouds) drawCloud(c.x,c.y,c.s);
+  }
+
+  function drawCloud(x,y,s) {
+    const p = Math.max(1, Math.round(2*s));
+    ctx.fillStyle = "rgba(255,255,255,.92)";
+    rect(x,y+8*p,32*p,4*p);
+    rect(x+5*p,y+4*p,7*p,8*p);
+    rect(x+12*p,y+1*p,12*p,11*p);
+    rect(x+24*p,y+5*p,8*p,7*p);
+    ctx.fillStyle = "rgba(205,226,255,.94)";
+    rect(x+3*p,y+12*p,27*p,2*p);
+  }
+
+  function drawMountains() {
+    const gy = groundY();
+    for (const m of world.mountains) {
+      let x = (m.x - state.scroll*.15) % (W+150);
+      if (x < -130) x += W+150;
+      const h = m.h * (H/270);
+      ctx.fillStyle = m.shade > .5 ? "rgba(37,31,104,.55)" : "rgba(68,48,147,.48)";
+      pixelTri(x,gy+1,m.w,h);
+      ctx.fillStyle = "rgba(185,141,255,.34)";
+      pixelTri(x+m.w*.45,gy-h*.18,m.w*.25,h*.62);
+      ctx.fillStyle = "rgba(11,18,61,.40)";
+      rect(x+m.w*.75,gy-h*.38,8,h*.38);
+    }
+  }
+
+  function pixelTri(x,base,w,h) {
+    x=Math.round(x); base=Math.round(base); w=Math.round(w); h=Math.round(h);
+    for (let yy=0;yy<h;yy+=4) {
+      const row = Math.round(w * yy / h);
+      rect(x + w/2 - row/2, base - yy, row, 4);
+    }
+  }
+
+  function drawDesert() {
+    const gy = groundY();
+    const g = ctx.createLinearGradient(0,gy,0,H);
+    g.addColorStop(0,"#d7ef48");
+    g.addColorStop(.46,"#f2ee35");
+    g.addColorStop(1,"#f8ea25");
+    ctx.fillStyle = g;
+    ctx.fillRect(-5,gy,W+10,H-gy+10);
+    ctx.fillStyle = "#080b1c";
+    ctx.fillRect(0,gy-3,W,3);
+    ctx.fillStyle = "#b5c83b";
+    ctx.fillRect(0,gy,W,3);
+
+    const off = Math.floor(state.scroll % 24);
+    ctx.fillStyle = "#070919";
+    for (let x=-off;x<W;x+=24) {
+      ctx.fillRect(x,gy+10+((x+off)%48===0?8:0),2,2);
+      ctx.fillRect(x+7,gy+18,1,2);
+      ctx.fillRect(x+15,gy+5,3,2);
+    }
+    for (let x=-Math.floor(state.scroll*1.5%36);x<W;x+=36) drawPebble(x,gy+irand(22,36));
+  }
+
+  function drawPebble(x,y) {
+    ctx.fillStyle = "#0b0d19";
+    rect(x,y,8,2); rect(x+2,y-2,4,2);
+    ctx.fillStyle = "#66741d";
+    rect(x+2,y-1,3,1);
+  }
+
+  function drawCacti() {
+    for (const c of world.cacti) {
+      let x = (c.x - state.scroll*.58) % (W+140);
+      if (x < -70) x += W+140;
+      drawCactus(x, groundY()-c.h, c.w, c.h, c.kind);
+    }
+  }
+
+  function drawCactus(x,y,w,h,kind) {
+    x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);
+    const stemW = Math.max(8,Math.round(w*.5));
+    const sx = x + Math.round((w-stemW)/2);
+    ctx.fillStyle = "rgba(255,255,255,.08)";
+    rect(x-3,y-3,w+6,h+7);
+    ctx.fillStyle = "#09102a";
+    rect(sx,y,stemW,h);
+    rect(sx+2,y-5,stemW-4,6);
+    if (kind !== 1) {
+      rect(sx-stemW+2,y+h*.33,stemW,h*.14);
+      rect(sx-stemW+2,y+h*.2,Math.max(5,stemW*.55),h*.22);
+    }
+    if (kind !== 2) {
+      rect(sx+stemW-1,y+h*.48,stemW,h*.14);
+      rect(sx+stemW+Math.round(stemW*.45),y+h*.31,Math.max(5,stemW*.55),h*.3);
+    }
+    if (kind === 3) rect(sx+stemW+4,y+h*.14,5,h*.18);
+    ctx.fillStyle = "#162251";
+    rect(sx+2,y+2,2,Math.max(0,h-5));
+    ctx.globalAlpha = .55;
+    ctx.fillStyle = "#7256d6";
+    rect(sx+stemW-3,y+3,1,Math.max(0,h-8));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#050711";
+    rect(x-5,y+h,w+10,4);
+  }
+
+  function drawStack() {
+    for (const b of world.blocks) drawBlock(b.x, screenY(b.y), b.w, b.h, b.color, b.edge, b.shade, 0);
+    if (state.mode === "play" && world.moving) drawBlock(world.moving.x, screenY(world.moving.y), world.moving.w, world.moving.h, world.moving.color, world.moving.edge, world.moving.shade, 0);
+    for (const f of world.falling) {
+      ctx.save();
+      ctx.translate(f.x + f.w/2, screenY(f.y) + f.h/2);
+      ctx.rotate(f.rot);
+      drawBlock(-f.w/2, -f.h/2, f.w, f.h, f.color, f.edge, f.shade, 0);
+      ctx.restore();
+    }
+  }
+
+  function drawBlock(x,y,w,h,color,edge,shade) {
+    x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);
+    ctx.fillStyle = "rgba(255,255,255,.12)";
+    ctx.fillRect(x-3,y-3,w+6,h+6);
+    ctx.fillStyle = edge;
+    ctx.fillRect(x,y,w,h);
+    ctx.fillStyle = color;
+    ctx.fillRect(x+3,y+3,w-6,h-6);
+    ctx.fillStyle = shade;
+    ctx.globalAlpha = .55;
+    ctx.fillRect(x+5,y+5,w-10,3);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(8,10,28,.18)";
+    ctx.fillRect(x+3,y+h-6,w-6,3);
+    ctx.fillStyle = edge;
+    for (let px=x+8; px<x+w-8; px+=18) ctx.fillRect(px,y+h-4,6,2);
+  }
+
+  function drawGoat(x,y) {
+    x=Math.round(x); y=Math.round(y + Math.sin(state.time*5.2)*1.5);
+    const run = Math.sin(state.time * 12) * 1.5;
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.shadowColor = "rgba(255,255,255,.65)";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#f8fbff";
+    rect(-16,-8,25,15);
+    rect(-12,-12,16,7);
+    rect(5,-15,15,13);
+    rect(15,-10,6,9);
+    rect(-18,-5,5,7);
+    ctx.fillStyle = "#e4eaff";
+    rect(-14,5,6,5+run);
+    rect(3,5,6,6-run);
+    rect(12,1,5,8+run);
+    rect(-5,5,5,8-run);
+    ctx.fillStyle = "#ffffff";
+    rect(-15,-9,20,12);
+    rect(6,-14,12,10);
+    rect(12,-9,8,7);
+    ctx.fillStyle = "#d9e0f5";
+    rect(17,-6,4,4);
+    rect(8,-17,5,4);
+    rect(13,-19,4,6);
+    ctx.fillStyle = "#ffffff";
+    rect(-22,-10,5,5);
+    rect(-24,-12,3,3);
+    ctx.fillStyle = "#0a0c18";
+    rect(16,-10,2,2);
+    rect(20,-5,2,2);
+    ctx.fillStyle = "#e7d9ff";
+    rect(8,-16,3,2);
+    rect(14,-18,2,4);
+    ctx.fillStyle = "#0a0c18";
+    rect(-14,10+run,6,2);
+    rect(2,11-run,7,2);
+    rect(11,10+run,6,2);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const p of world.particles) {
+      const a = clamp(p.life / (p.max || 1),0,1);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = p.color;
+      if (p.sparkle) {
+        rect(p.x,p.y,p.size,p.size);
+        rect(p.x-1,p.y,3,1);
+        rect(p.x,p.y-1,1,3);
+      } else {
+        rect(p.x,p.y,p.size,p.size);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawCRT() {
+    ctx.globalAlpha = .13;
+    ctx.fillStyle = "#070812";
+    for (let y=0;y<H;y+=4) ctx.fillRect(0,y,W,1);
+    ctx.globalAlpha = .17;
+    const v = ctx.createRadialGradient(W/2,H/2,H*.18,W/2,H/2,H*.75);
+    v.addColorStop(0,"rgba(0,0,0,0)");
+    v.addColorStop(1,"rgba(0,0,0,.72)");
+    ctx.fillStyle = v;
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawUI() {
+    if (state.mode === "menu") {
+      drawText("BABY GOAT STUDIOS", W/2, H*.16, W<380?3:4, "#080b1c", "center", true);
+      drawText("GOAT STACK", W/2, H*.16 + (W<380?34:45), W<380?3:4, "#ffffff", "center", false);
+      drawText("TAP TO DROP", W/2, groundY()+20, 2, "#080b1c", "center", true);
+      drawText("SPACE OR CLICK", W/2, groundY()+40, 2, "#080b1c", "center", true);
+      drawText("BEST " + state.best, W-12, 12, 2, "#080b1c", "right", true);
+      return;
+    }
+
+    if (state.mode === "play") {
+      drawText(String(state.score), W/2, 18, 5, "rgba(5,6,18,.55)", "center", false);
+      drawText(String(state.score), W/2-2, 16, 5, "#ffffff", "center", false);
+      drawText("BEST " + state.best, W-12, 12, 2, "#080b1c", "right", true);
+      if (state.combo > 1) drawText("COMBO +" + Math.min(8,state.combo), 12, 12, 2, "#ffffff", "left", false);
+      if (state.perfectText > 0) {
+        ctx.globalAlpha = clamp(state.perfectText * 1.4,0,1);
+        drawText("PERFECT", W/2, H*.32 - state.perfectText*14, 3, "#ffffff", "center", false);
+        ctx.globalAlpha = 1;
+      }
+      return;
+    }
+
+    if (state.mode === "over") {
+      ctx.fillStyle = "rgba(7,8,25,.56)";
+      ctx.fillRect(0,0,W,H);
+      drawText("GAME OVER", W/2, H*.27, W<380?3:4, "#ffffff", "center", false);
+      drawText("SCORE " + state.score, W/2, H*.43, 2, "#ffffff", "center", false);
+      drawText("BEST " + state.best, W/2, H*.52, 2, "#ffffff", "center", false);
+      button(W/2-62, H*.66, 124, 30, "RESTART");
+    }
+  }
+
+  function button(x,y,w,h,label) {
+    x=Math.round(x); y=Math.round(y);
+    ctx.fillStyle = "#f7fbff";
+    ctx.fillRect(x,y,w,h);
+    ctx.fillStyle = "#080b1c";
+    ctx.fillRect(x+3,y+3,w-6,h-6);
+    ctx.fillStyle = "#f7fbff";
+    ctx.fillRect(x+6,y+6,w-12,h-12);
+    drawText(label, x+w/2, y+9, 2, "#080b1c", "center", false);
+  }
+
+  function textWidth(text,s) {
+    let w = 0;
+    text = String(text).toUpperCase();
+    for (const ch of text) w += ((glyphs[ch] || glyphs[" "])[0].length + 1) * s;
+    return Math.max(0,w-s);
+  }
+
+  function drawText(text,x,y,s=2,color="#090b1a",align="left",shadow=true) {
+    text = String(text).toUpperCase();
+    if (align === "center") x -= textWidth(text,s)/2;
+    if (align === "right") x -= textWidth(text,s);
+    x = Math.round(x); y = Math.round(y);
+    if (shadow) drawTextRaw(text,x+s,y+s,s,"rgba(255,255,255,.30)");
+    drawTextRaw(text,x,y,s,color);
+  }
+
+  function drawTextRaw(text,x,y,s,color) {
+    ctx.fillStyle = color;
+    for (const ch of text) {
+      const g = glyphs[ch] || glyphs[" "];
+      for (let r=0;r<g.length;r++) {
+        for (let c=0;c<g[r].length;c++) {
+          if (g[r][c] === "1") ctx.fillRect(x+c*s,y+r*s,s,s);
+        }
+      }
+      x += (g[0].length + 1) * s;
+    }
+  }
+
+  function rect(x,y,w,h) {
+    ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+  }
+
+  function input(e) {
+    if (e) e.preventDefault();
+    placeBlock();
+  }
+
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(.033, (now-last)/1000);
+    last = now;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  addEventListener("resize", () => { resize(); initScenery(); resetGame(state.mode === "menu"); }, { passive:true });
+  addEventListener("keydown", e => {
+    if (e.code === "Space" || e.code === "ArrowUp" || e.code === "Enter") {
+      e.preventDefault();
+      placeBlock();
+    }
+  });
+  canvas.addEventListener("pointerdown", input, { passive:false });
+
+  resize();
+  initScenery();
+  resetGame(true);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

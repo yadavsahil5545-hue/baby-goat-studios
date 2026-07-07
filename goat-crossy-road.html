@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Baby Goat Studios - Goat Crossy Road</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#15183f;touch-action:none}
+  canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;background:#15183f}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Baby Goat Studios Goat Crossy Road"></canvas>
+<script>
+(() => {
+"use strict";
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d", { alpha:false });
+ctx.imageSmoothingEnabled = false;
+
+let W = 480, H = 270, DPR = 1, CELL = 32, COLS = 11;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const rand = (a,b) => a + Math.random() * (b-a);
+const irand = (a,b) => Math.floor(rand(a,b+1));
+const pick = a => a[irand(0,a.length-1)];
+const storeKey = "baby-goat-studios-goat-crossy-best-v1";
+
+const glyphs = {
+"A":["01110","10001","10001","11111","10001","10001","10001"],"B":["11110","10001","10001","11110","10001","10001","11110"],
+"C":["01111","10000","10000","10000","10000","10000","01111"],"D":["11110","10001","10001","10001","10001","10001","11110"],
+"E":["11111","10000","10000","11110","10000","10000","11111"],"F":["11111","10000","10000","11110","10000","10000","10000"],
+"G":["01111","10000","10000","10111","10001","10001","01111"],"H":["10001","10001","10001","11111","10001","10001","10001"],
+"I":["11111","00100","00100","00100","00100","00100","11111"],"J":["00111","00010","00010","00010","00010","10010","01100"],
+"K":["10001","10010","10100","11000","10100","10010","10001"],"L":["10000","10000","10000","10000","10000","10000","11111"],
+"M":["10001","11011","10101","10101","10001","10001","10001"],"N":["10001","11001","10101","10011","10001","10001","10001"],
+"O":["01110","10001","10001","10001","10001","10001","01110"],"P":["11110","10001","10001","11110","10000","10000","10000"],
+"Q":["01110","10001","10001","10001","10101","10010","01101"],"R":["11110","10001","10001","11110","10100","10010","10001"],
+"S":["01111","10000","10000","01110","00001","00001","11110"],"T":["11111","00100","00100","00100","00100","00100","00100"],
+"U":["10001","10001","10001","10001","10001","10001","01110"],"V":["10001","10001","10001","10001","10001","01010","00100"],
+"W":["10001","10001","10001","10101","10101","10101","01010"],"X":["10001","10001","01010","00100","01010","10001","10001"],
+"Y":["10001","10001","01010","00100","00100","00100","00100"],"Z":["11111","00001","00010","00100","01000","10000","11111"],
+"0":["01110","10001","10011","10101","11001","10001","01110"],"1":["00100","01100","00100","00100","00100","00100","01110"],
+"2":["01110","10001","00001","00010","00100","01000","11111"],"3":["11110","00001","00001","01110","00001","00001","11110"],
+"4":["10010","10010","10010","11111","00010","00010","00010"],"5":["11111","10000","10000","11110","00001","00001","11110"],
+"6":["01110","10000","10000","11110","10001","10001","01110"],"7":["11111","00001","00010","00100","01000","01000","01000"],
+"8":["01110","10001","10001","01110","10001","10001","01110"],"9":["01110","10001","10001","01111","00001","00001","01110"],
+"-":["00000","00000","00000","11111","00000","00000","00000"],":":["00000","00100","00100","00000","00100","00100","00000"],
+".":["00000","00000","00000","00000","00000","00100","00100"],"!":["00100","00100","00100","00100","00100","00000","00100"],
+" ":["000","000","000","000","000","000","000"]
+};
+
+const game = {
+  mode:"menu", time:0, score:0, best:Number(localStorage.getItem(storeKey)||0),
+  camera:0, cameraTarget:0, scroll:0, night:0, shake:0, flash:0, transition:0
+};
+
+const goat = {
+  col:0,row:0,x:0,y:0,tx:0,ty:0,hop:0,face:"up",alive:true
+};
+
+const world = {
+  lanes:new Map(), particles:[], clouds:[], stars:[], mountains:[]
+};
+
+let touchStart = null;
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight);
+  const aspect = vw / vh;
+  H = aspect < .74 ? 360 : aspect < 1.16 ? 306 : 270;
+  W = clamp(Math.round(H * aspect), 320, 680);
+  CELL = clamp(Math.floor(H / 8.2), 28, 38);
+  COLS = Math.max(9, Math.floor(W / CELL));
+  if (COLS % 2 === 0) COLS--;
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = vw + "px";
+  canvas.style.height = vh + "px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.imageSmoothingEnabled = false;
+  syncGoatTargets(true);
+}
+
+function laneScreenY(row) {
+  return H * .74 - (row - game.camera) * CELL;
+}
+
+function colX(col) {
+  return W/2 + (col - Math.floor(COLS/2)) * CELL;
+}
+
+function reset(toMenu=false) {
+  game.mode = toMenu ? "menu" : "play";
+  game.score = 0;
+  game.camera = 0;
+  game.cameraTarget = 0;
+  game.shake = 0;
+  game.flash = 0;
+  game.transition = 1;
+  game.scroll = 0;
+  world.lanes.clear();
+  world.particles.length = 0;
+  goat.col = Math.floor(COLS/2);
+  goat.row = 0;
+  goat.face = "up";
+  goat.alive = true;
+  goat.hop = 0;
+  for (let r=-4;r<24;r++) ensureLane(r);
+  syncGoatTargets(true);
+}
+
+function initScenery() {
+  world.clouds.length = 0;
+  world.stars.length = 0;
+  world.mountains.length = 0;
+  for (let i=0;i<9;i++) world.clouds.push({x:rand(0,W),y:rand(20,H*.42),s:rand(.72,1.42),v:rand(4,10)});
+  for (let i=0;i<34;i++) world.stars.push({x:rand(0,W),y:rand(8,H*.58),a:rand(.18,.75),p:rand(0,9),s:Math.random()<.18?2:1});
+  for (let i=0;i<9;i++) world.mountains.push({x:i*88+rand(-18,24),w:rand(62,130),h:rand(24,62),shade:Math.random()});
+}
+
+function ensureLane(row) {
+  if (world.lanes.has(row)) return world.lanes.get(row);
+  const lane = makeLane(row);
+  world.lanes.set(row, lane);
+  return lane;
+}
+
+function makeLane(row) {
+  if (row <= 1) return {row,type:"safe",seed:Math.random(),cacti:makeCacti(row),rocks:makeRocks(row)};
+  if (row % 7 === 0 || row % 11 === 0) return {row,type:"safe",seed:Math.random(),cacti:makeCacti(row),rocks:makeRocks(row)};
+
+  const d = difficulty(row);
+  const type = Math.random() < clamp(.42 + d*.18, .42, .66) ? "road" : "desert";
+  if (type === "desert") return {row,type,seed:Math.random(),cacti:makeCacti(row),rocks:makeRocks(row)};
+
+  const dir = Math.random() < .5 ? -1 : 1;
+  const speed = (40 + row * 1.2 + rand(0,42)) * dir * (1 + d*.35);
+  const count = clamp(Math.floor(1 + d*2.2 + Math.random()*1.4), 1, 4);
+  const vehicles = [];
+  const spacing = W / count + CELL * rand(1.2,2.7);
+  for (let i=0;i<count;i++) {
+    const kind = Math.random() < .28 + d*.18 ? "truck" : "car";
+    const vw = kind === "truck" ? CELL * rand(1.65,2.15) : CELL * rand(1.08,1.45);
+    vehicles.push({x:rand(-W*.5,W*.5) + i*spacing, w:vw, kind, color:pickVehicleColor(row+i)});
+  }
+  return {row,type:"road",seed:Math.random(),dir,speed,vehicles,roadTone:Math.random()};
+}
+
+function difficulty(row) {
+  return clamp((Math.max(row, game.score) - 5) / 55, 0, 1);
+}
+
+function makeCacti(row) {
+  const a = [];
+  const count = row < 2 ? 3 : irand(1,4);
+  for (let i=0;i<count;i++) {
+    const col = irand(0,COLS-1);
+    if (row === 0 && Math.abs(col - Math.floor(COLS/2)) < 2) continue;
+    a.push({col,kind:irand(0,3),scale:rand(.65,1)});
+  }
+  return a;
+}
+
+function makeRocks() {
+  const a = [];
+  for (let i=0;i<irand(1,5);i++) a.push({col:irand(0,COLS-1),off:rand(-CELL*.25,CELL*.25)});
+  return a;
+}
+
+function pickVehicleColor(i) {
+  return ["#f8fbff","#d9ee42","#75d1ff","#b99bff","#ffdf6b","#ff8f8f"][Math.abs(i)%6];
+}
+
+function syncGoatTargets(force=false) {
+  goat.tx = colX(goat.col);
+  goat.ty = laneScreenY(goat.row);
+  if (force || !goat.x) { goat.x = goat.tx; goat.y = goat.ty; }
+}
+
+function moveGoat(dx,dy) {
+  if (game.mode === "menu") { reset(false); return; }
+  if (game.mode === "over") { reset(false); return; }
+  if (game.mode !== "play") return;
+
+  const nc = clamp(goat.col + dx, 0, COLS-1);
+  const nr = Math.max(0, goat.row + dy);
+  if (nc === goat.col && nr === goat.row) return;
+
+  goat.col = nc;
+  goat.row = nr;
+  goat.face = dy > 0 ? "up" : dy < 0 ? "down" : dx < 0 ? "left" : "right";
+  goat.hop = 1;
+  emitDust(goat.x, goat.y + CELL*.22, 10);
+  if (goat.row > game.score) {
+    game.score = goat.row;
+    if (game.score > game.best) {
+      game.best = game.score;
+      localStorage.setItem(storeKey, String(game.best));
+    }
+    emitSparkles(goat.x, goat.y - 8, 6);
+  }
+  game.cameraTarget = Math.max(0, goat.row - 3);
+  for (let r=goat.row-6;r<goat.row+28;r++) ensureLane(r);
+}
+
+function lose() {
+  if (game.mode !== "play") return;
+  game.mode = "over";
+  goat.alive = false;
+  game.shake = 13;
+  game.flash = .8;
+  emitDust(goat.x, goat.y, 26);
+  emitSparkles(goat.x, goat.y - 8, 24);
+}
+
+function update(dt) {
+  game.time += dt;
+  game.night = (Math.sin(game.time*.03)+1)*.5;
+  game.shake = Math.max(0, game.shake - dt*24);
+  game.flash = Math.max(0, game.flash - dt*3.4);
+  game.transition = Math.max(0, game.transition - dt*2.5);
+
+  for (const c of world.clouds) {
+    c.x -= c.v*dt;
+    if (c.x < -90) { c.x = W + rand(30,110); c.y = rand(20,H*.42); c.s = rand(.72,1.42); }
+  }
+
+  updateParticles(dt);
+
+  if (game.mode === "menu") {
+    game.scroll += 30*dt;
+    goat.x = W/2;
+    goat.y = H*.66 + Math.sin(game.time*3)*3;
+    if (Math.random() < dt*5) emitDust(goat.x-16, goat.y+13, 1);
+    return;
+  }
+
+  game.camera += (game.cameraTarget - game.camera) * clamp(dt*5.6, 0, 1);
+  syncGoatTargets(false);
+  goat.x += (goat.tx - goat.x) * clamp(dt*13,0,1);
+  goat.y += (goat.ty - goat.y) * clamp(dt*13,0,1);
+  goat.hop = Math.max(0, goat.hop - dt*4.8);
+
+  for (const lane of world.lanes.values()) {
+    if (lane.type !== "road") continue;
+    for (const v of lane.vehicles) {
+      v.x += lane.speed * dt;
+      const wrap = W + v.w + CELL*3;
+      if (lane.speed > 0 && v.x > W + v.w + CELL) v.x -= wrap + Math.abs(lane.speed)*.7;
+      if (lane.speed < 0 && v.x < -v.w - CELL) v.x += wrap + Math.abs(lane.speed)*.7;
+    }
+  }
+
+  if (game.mode === "play") checkCollision();
+
+  for (const row of Array.from(world.lanes.keys())) {
+    if (row < game.camera - 8 || row > game.camera + 34) world.lanes.delete(row);
+  }
+}
+
+function checkCollision() {
+  const lane = ensureLane(goat.row);
+  if (lane.type !== "road") return;
+  const gy = goat.y - CELL*.22;
+  for (const v of lane.vehicles) {
+    const vx = v.x, vy = laneScreenY(lane.row) - CELL*.25;
+    if (goat.x - 11 < vx + v.w && goat.x + 12 > vx && gy < vy + CELL*.5 && gy + CELL*.42 > vy) {
+      lose();
+      return;
+    }
+  }
+}
+
+function updateParticles(dt) {
+  for (let i=world.particles.length-1;i>=0;i--) {
+    const p = world.particles[i];
+    p.life -= dt;
+    p.x += p.vx*dt;
+    p.y += p.vy*dt;
+    p.vy += 70*dt;
+    if (p.life <= 0) world.particles.splice(i,1);
+  }
+}
+
+function emitDust(x,y,n) {
+  for (let i=0;i<n;i++) world.particles.push({
+    x:x+rand(-9,9), y:y+rand(-4,4), vx:rand(-34,34), vy:rand(-54,4),
+    life:rand(.25,.62), max:1, size:irand(1,3), color:Math.random()<.65?"#f8f4d1":"#b8c84b"
+  });
+}
+
+function emitSparkles(x,y,n) {
+  for (let i=0;i<n;i++) world.particles.push({
+    x:x+rand(-10,10), y:y+rand(-10,10), vx:rand(-35,35), vy:rand(-65,-4),
+    life:rand(.35,.9), max:1, size:Math.random()<.25?2:1, color:"#fffdf4", sparkle:true
+  });
+}
+
+function render() {
+  const ox = game.shake ? irand(-game.shake, game.shake) : 0;
+  const oy = game.shake ? irand(-game.shake, game.shake) : 0;
+  ctx.save();
+  ctx.translate(ox, oy);
+  drawSky();
+  drawStars();
+  drawClouds();
+  drawMountains();
+  drawWorld();
+  drawParticles();
+  drawGoat(goat.x, goat.y - goat.hop*9, goat.face, !goat.alive);
+  drawCRT();
+  drawUI();
+  if (game.flash > 0) {
+    ctx.globalAlpha = game.flash*.28;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+  if (game.transition > 0) {
+    ctx.globalAlpha = game.transition;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+function drawSky() {
+  const n = game.night*.42;
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0, mix([196,232,255],[72,75,168],n));
+  g.addColorStop(.52, mix([169,177,247],[99,75,202],n));
+  g.addColorStop(1, mix([92,127,214],[42,48,143],n));
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+}
+
+function mix(a,b,t) {
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;
+}
+
+function drawStars() {
+  for (const s of world.stars) {
+    const tw = (Math.sin(game.time*3+s.p)+1)*.5;
+    ctx.globalAlpha = (.12 + game.night*.4) * s.a * (.55+tw*.45);
+    ctx.fillStyle = "#fffdf7";
+    let x = (s.x - game.scroll*.018) % (W+30);
+    if (x < -5) x += W+30;
+    if (s.s === 2) { rect(x,s.y,2,2); rect(x-2,s.y+1,6,1); rect(x+1,s.y-2,1,6); }
+    else rect(x,s.y,1,1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawClouds() {
+  for (const c of world.clouds) drawCloud(c.x,c.y,c.s);
+}
+
+function drawCloud(x,y,s) {
+  const p = Math.max(1, Math.round(2*s));
+  ctx.globalAlpha = .62;
+  ctx.fillStyle = "#ffffff";
+  rect(x,y+8*p,32*p,4*p);
+  rect(x+5*p,y+4*p,7*p,8*p);
+  rect(x+12*p,y+1*p,12*p,11*p);
+  rect(x+24*p,y+5*p,8*p,7*p);
+  ctx.fillStyle = "#dcecff";
+  rect(x+3*p,y+12*p,27*p,2*p);
+  ctx.globalAlpha = 1;
+}
+
+function drawMountains() {
+  for (const m of world.mountains) {
+    let x = (m.x - game.camera*9 - game.scroll*.04) % (W+150);
+    if (x < -130) x += W+150;
+    const base = H*.73;
+    const h = m.h * (H/270);
+    ctx.globalAlpha = .25;
+    ctx.fillStyle = m.shade > .5 ? "#4d45a3" : "#6956bf";
+    pixelTri(x,base,m.w,h);
+    ctx.globalAlpha = .18;
+    ctx.fillStyle = "#f0eaff";
+    pixelTri(x+m.w*.45,base-h*.16,m.w*.22,h*.55);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function pixelTri(x,base,w,h) {
+  for (let yy=0; yy<h; yy+=4) {
+    const row = Math.round(w * yy / h);
+    rect(x+w/2-row/2, base-yy, row, 4);
+  }
+}
+
+function drawWorld() {
+  const rows = Array.from(world.lanes.keys()).sort((a,b)=>b-a);
+  for (const row of rows) {
+    const y = laneScreenY(row);
+    if (y < -CELL || y > H + CELL) continue;
+    const lane = ensureLane(row);
+    drawLane(lane, y);
+  }
+  for (const row of rows) {
+    const y = laneScreenY(row);
+    if (y < -CELL || y > H + CELL) continue;
+    const lane = ensureLane(row);
+    drawLaneObjects(lane, y);
+  }
+}
+
+function drawLane(lane,y) {
+  if (lane.type === "road") {
+    ctx.fillStyle = lane.roadTone > .5 ? "#3b3a57" : "#34344f";
+    ctx.fillRect(0,Math.round(y-CELL/2),W,CELL);
+    ctx.fillStyle = "rgba(246,238,83,.78)";
+    for (let x=((lane.row*31)%54)-54; x<W; x+=54) rect(x,y-1,22,2);
+    ctx.fillStyle = "rgba(10,12,30,.3)";
+    ctx.fillRect(0,Math.round(y+CELL/2-3),W,3);
+  } else {
+    const g = ctx.createLinearGradient(0,y-CELL/2,0,y+CELL/2);
+    g.addColorStop(0,"#d9ed58");
+    g.addColorStop(1,"#f5ec36");
+    ctx.fillStyle = g;
+    ctx.fillRect(0,Math.round(y-CELL/2),W,CELL);
+    ctx.fillStyle = "rgba(8,10,25,.35)";
+    for (let x=((lane.row*17)%28)-28; x<W; x+=28) {
+      ctx.fillRect(x,Math.round(y+8),2,2);
+      ctx.fillRect(x+13,Math.round(y-9),2,1);
+    }
+  }
+}
+
+function drawLaneObjects(lane,y) {
+  if (lane.type === "road") {
+    for (const v of lane.vehicles) drawVehicle(v.x, y, v.w, lane.dir, v.kind, v.color);
+  } else {
+    for (const r of lane.rocks) drawRock(colX(r.col)+r.off, y+CELL*.23);
+    for (const c of lane.cacti) drawCactus(colX(c.col)-CELL*.15, y+CELL*.1, c.kind, c.scale);
+  }
+}
+
+function drawVehicle(x,y,w,dir,kind,color) {
+  x=Math.round(x); y=Math.round(y);
+  const h = kind === "truck" ? CELL*.48 : CELL*.42;
+  ctx.fillStyle = "#050711";
+  rect(x-2,y-h/2-2,w+4,h+5);
+  ctx.fillStyle = color;
+  rect(x,y-h/2,w,h);
+  ctx.fillStyle = "#101433";
+  rect(x+w*.18,y-h/2+4,w*.22,h*.32);
+  rect(x+w*.58,y-h/2+4,w*.22,h*.32);
+  ctx.fillStyle = "#ffffff";
+  rect(dir>0?x+w-6:x+2,y-2,4,3);
+  ctx.fillStyle = "#080b1c";
+  rect(x+5,y+h/2-2,7,4);
+  rect(x+w-13,y+h/2-2,7,4);
+  ctx.globalAlpha = .35;
+  ctx.fillStyle = "#ffffff";
+  rect(x+4,y-h/2+3,w-8,2);
+  ctx.globalAlpha = 1;
+  if (kind === "truck") {
+    ctx.fillStyle = "#0b0d1e";
+    rect(x+w*.62,y-h/2,w*.07,h);
+  }
+}
+
+function drawCactus(x,y,kind,scale) {
+  const w = CELL * (.32 + kind*.025) * scale;
+  const h = CELL * (.48 + kind*.12) * scale;
+  x = Math.round(x); y = Math.round(y - h);
+  ctx.fillStyle = "#f8fff1";
+  rect(x-2,y-2,w+4,h+4);
+  ctx.fillStyle = "#060914";
+  rect(x-1,y-1,w+2,h+2);
+  ctx.fillStyle = "#101b36";
+  rect(x+w*.35,y,w*.34,h);
+  rect(x+w*.18,y+h*.42,w*.26,h*.12);
+  rect(x+w*.09,y+h*.24,w*.18,h*.32);
+  if (kind > 0) {
+    rect(x+w*.61,y+h*.52,w*.30,h*.12);
+    rect(x+w*.80,y+h*.32,w*.18,h*.33);
+  }
+  if (kind > 2) rect(x+w*.47,y-h*.12,w*.18,h*.16);
+  ctx.fillStyle = "#2b4770";
+  rect(x+w*.48,y+3,2,h-6);
+}
+
+function drawRock(x,y) {
+  ctx.fillStyle = "#080b1c";
+  rect(x-7,y,14,3);
+  rect(x-4,y-4,8,4);
+  ctx.fillStyle = "#6b7425";
+  rect(x-2,y-3,4,1);
+}
+
+function drawGoat(x,y,face,fallen) {
+  x=Math.round(x); y=Math.round(y);
+  const run = Math.sin(game.time*12) * 1.4;
+  ctx.fillStyle = "rgba(7,9,22,.22)";
+  rect(x-17,y+14,36,4);
+  ctx.save();
+  ctx.translate(x,y);
+  if (face === "left") ctx.scale(-1,1);
+  ctx.shadowColor = "rgba(255,255,255,.55)";
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = "#f8fbff";
+  rect(-15,-8,25,15);
+  rect(-11,-12,16,7);
+  rect(5,-15,15,13);
+  rect(15,-10,6,9);
+  rect(-18,-5,5,7);
+  ctx.fillStyle = "#e4eaff";
+  rect(-13,5,6,5+run);
+  rect(3,5,6,6-run);
+  rect(12,1,5,8+run);
+  rect(-5,5,5,8-run);
+  ctx.fillStyle = "#ffffff";
+  rect(-14,-9,20,12);
+  rect(6,-14,12,10);
+  rect(12,-9,8,7);
+  ctx.fillStyle = "#d9e0f5";
+  rect(17,-6,4,4);
+  rect(8,-17,5,4);
+  rect(13,-19,4,6);
+  ctx.fillStyle = "#ffffff";
+  rect(-21,-10,5,5);
+  rect(-23,-12,3,3);
+  ctx.fillStyle = "#0a0c18";
+  if (fallen) { rect(14,-11,2,2); rect(17,-8,2,2); }
+  else { rect(16,-10,2,2); rect(20,-5,2,2); }
+  ctx.fillStyle = "#e7d9ff";
+  rect(8,-16,3,2);
+  rect(14,-18,2,4);
+  ctx.fillStyle = "#0a0c18";
+  rect(-13,10+run,6,2);
+  rect(2,11-run,7,2);
+  rect(11,10+run,6,2);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawParticles() {
+  for (const p of world.particles) {
+    ctx.globalAlpha = clamp(p.life/(p.max||1),0,1);
+    ctx.fillStyle = p.color;
+    if (p.sparkle) {
+      rect(p.x,p.y,p.size,p.size);
+      rect(p.x-1,p.y,3,1);
+      rect(p.x,p.y-1,1,3);
+    } else rect(p.x,p.y,p.size,p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawCRT() {
+  ctx.globalAlpha = .07;
+  ctx.fillStyle = "#071025";
+  for (let y=0;y<H;y+=4) ctx.fillRect(0,y,W,1);
+  ctx.globalAlpha = .1;
+  const v = ctx.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,H*.78);
+  v.addColorStop(0,"rgba(0,0,0,0)");
+  v.addColorStop(1,"rgba(0,0,0,.7)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha = 1;
+}
+
+function drawUI() {
+  if (game.mode === "menu") {
+    drawText("BABY GOAT STUDIOS", W/2, H*.15, W<390?3:4, "#080b1c", "center", true);
+    drawText("GOAT CROSSY ROAD", W/2, H*.15+(W<390?34:45), W<390?2:3, "#ffffff", "center", false);
+    drawText("TAP OR SWIPE", W/2, H*.82, 2, "#080b1c", "center", true);
+    drawText("ARROWS TO MOVE", W/2, H*.90, 2, "#080b1c", "center", true);
+    drawText("BEST " + game.best, W-12, 12, 2, "#080b1c", "right", true);
+    return;
+  }
+
+  drawText("SCORE " + game.score, 12, 12, 2, "#080b1c", "left", true);
+  drawText("BEST " + game.best, W-12, 12, 2, "#080b1c", "right", true);
+
+  if (game.mode === "over") {
+    ctx.fillStyle = "rgba(8,10,27,.48)";
+    ctx.fillRect(0,0,W,H);
+    drawText("GAME OVER", W/2, H*.29, W<390?3:4, "#ffffff", "center", false);
+    drawText("SCORE " + game.score, W/2, H*.44, 2, "#ffffff", "center", false);
+    drawText("BEST " + game.best, W/2, H*.53, 2, "#ffffff", "center", false);
+    button(W/2-62, H*.67, 124, 30, "RESTART");
+  }
+}
+
+function button(x,y,w,h,label) {
+  x=Math.round(x); y=Math.round(y);
+  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(x,y,w,h);
+  ctx.fillStyle = "#080b1c";
+  ctx.fillRect(x+3,y+3,w-6,h-6);
+  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(x+6,y+6,w-12,h-12);
+  drawText(label, x+w/2, y+9, 2, "#080b1c", "center", false);
+}
+
+function textWidth(text,s) {
+  let w=0; text=String(text).toUpperCase();
+  for (const ch of text) w += ((glyphs[ch]||glyphs[" "])[0].length+1)*s;
+  return Math.max(0,w-s);
+}
+
+function drawText(text,x,y,s=2,color="#090b1a",align="left",shadow=true) {
+  text=String(text).toUpperCase();
+  if (align==="center") x -= textWidth(text,s)/2;
+  if (align==="right") x -= textWidth(text,s);
+  x=Math.round(x); y=Math.round(y);
+  if (shadow) drawTextRaw(text,x+s,y+s,s,"rgba(255,255,255,.45)");
+  drawTextRaw(text,x,y,s,color);
+}
+
+function drawTextRaw(text,x,y,s,color) {
+  ctx.fillStyle = color;
+  for (const ch of text) {
+    const g = glyphs[ch] || glyphs[" "];
+    for (let r=0;r<g.length;r++) for (let c=0;c<g[r].length;c++) if (g[r][c] === "1") ctx.fillRect(x+c*s,y+r*s,s,s);
+    x += (g[0].length+1)*s;
+  }
+}
+
+function rect(x,y,w,h) {
+  ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+}
+
+function canvasPoint(e) {
+  const b = canvas.getBoundingClientRect();
+  return {x:(e.clientX-b.left)/b.width*W, y:(e.clientY-b.top)/b.height*H};
+}
+
+function tapMove(e) {
+  const p = canvasPoint(e);
+  const dx = p.x - goat.x, dy = p.y - goat.y;
+  if (Math.abs(dx) > Math.abs(dy)) moveGoat(dx > 0 ? 1 : -1, 0);
+  else moveGoat(0, dy < 0 ? 1 : -1);
+}
+
+canvas.addEventListener("pointerdown", e => {
+  e.preventDefault();
+  touchStart = canvasPoint(e);
+}, {passive:false});
+
+canvas.addEventListener("pointerup", e => {
+  e.preventDefault();
+  const end = canvasPoint(e);
+  if (!touchStart) { tapMove(e); return; }
+  const dx = end.x - touchStart.x, dy = end.y - touchStart.y;
+  if (Math.hypot(dx,dy) > 22) {
+    if (Math.abs(dx) > Math.abs(dy)) moveGoat(dx > 0 ? 1 : -1, 0);
+    else moveGoat(0, dy < 0 ? 1 : -1);
+  } else tapMove(e);
+  touchStart = null;
+}, {passive:false});
+
+addEventListener("keydown", e => {
+  if (e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Space") { e.preventDefault(); moveGoat(0,1); }
+  if (e.code === "ArrowDown" || e.code === "KeyS") { e.preventDefault(); moveGoat(0,-1); }
+  if (e.code === "ArrowLeft" || e.code === "KeyA") { e.preventDefault(); moveGoat(-1,0); }
+  if (e.code === "ArrowRight" || e.code === "KeyD") { e.preventDefault(); moveGoat(1,0); }
+});
+
+addEventListener("resize", () => { resize(); initScenery(); reset(game.mode === "menu"); }, {passive:true});
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now-last)/1000);
+  last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+resize();
+initScenery();
+reset(true);
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

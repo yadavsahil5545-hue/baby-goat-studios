@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Baby Goat Studios - Goat Runner</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#b9dcff;touch-action:none}
+  canvas{display:block;width:100vw;height:100vh;image-rendering:pixelated;image-rendering:crisp-edges;background:#b9dcff}
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Baby Goat Studios Goat Runner"></canvas>
+<script>
+(() => {
+"use strict";
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d", { alpha:false });
+ctx.imageSmoothingEnabled = false;
+
+let W = 480, H = 270, DPR = 1;
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const rand = (a,b) => a + Math.random() * (b-a);
+const irand = (a,b) => Math.floor(rand(a,b+1));
+const storeKey = "baby-goat-studios-goat-runner-best-v3";
+
+const glyphs = {
+"A":["01110","10001","10001","11111","10001","10001","10001"],"B":["11110","10001","10001","11110","10001","10001","11110"],
+"C":["01111","10000","10000","10000","10000","10000","01111"],"D":["11110","10001","10001","10001","10001","10001","11110"],
+"E":["11111","10000","10000","11110","10000","10000","11111"],"F":["11111","10000","10000","11110","10000","10000","10000"],
+"G":["01111","10000","10000","10111","10001","10001","01111"],"H":["10001","10001","10001","11111","10001","10001","10001"],
+"I":["11111","00100","00100","00100","00100","00100","11111"],"J":["00111","00010","00010","00010","00010","10010","01100"],
+"K":["10001","10010","10100","11000","10100","10010","10001"],"L":["10000","10000","10000","10000","10000","10000","11111"],
+"M":["10001","11011","10101","10101","10001","10001","10001"],"N":["10001","11001","10101","10011","10001","10001","10001"],
+"O":["01110","10001","10001","10001","10001","10001","01110"],"P":["11110","10001","10001","11110","10000","10000","10000"],
+"Q":["01110","10001","10001","10001","10101","10010","01101"],"R":["11110","10001","10001","11110","10100","10010","10001"],
+"S":["01111","10000","10000","01110","00001","00001","11110"],"T":["11111","00100","00100","00100","00100","00100","00100"],
+"U":["10001","10001","10001","10001","10001","10001","01110"],"V":["10001","10001","10001","10001","10001","01010","00100"],
+"W":["10001","10001","10001","10101","10101","10101","01010"],"X":["10001","10001","01010","00100","01010","10001","10001"],
+"Y":["10001","10001","01010","00100","00100","00100","00100"],"Z":["11111","00001","00010","00100","01000","10000","11111"],
+"0":["01110","10001","10011","10101","11001","10001","01110"],"1":["00100","01100","00100","00100","00100","00100","01110"],
+"2":["01110","10001","00001","00010","00100","01000","11111"],"3":["11110","00001","00001","01110","00001","00001","11110"],
+"4":["10010","10010","10010","11111","00010","00010","00010"],"5":["11111","10000","10000","11110","00001","00001","11110"],
+"6":["01110","10000","10000","11110","10001","10001","01110"],"7":["11111","00001","00010","00100","01000","01000","01000"],
+"8":["01110","10001","10001","01110","10001","10001","01110"],"9":["01110","10001","10001","01111","00001","00001","01110"],
+"+":["00000","00100","00100","11111","00100","00100","00000"],"-":["00000","00000","00000","11111","00000","00000","00000"],
+":":["00000","00100","00100","00000","00100","00100","00000"],".":["00000","00000","00000","00000","00000","00100","00100"],
+"!":["00100","00100","00100","00100","00100","00000","00100"]," ":["000","000","000","000","000","000","000"]
+};
+
+const game = {
+  mode:"menu",
+  time:0,
+  runTime:0,
+  score:0,
+  best:Number(localStorage.getItem(storeKey) || 0),
+  speed:0,
+  speedTarget:0,
+  baseSpeed:174,
+  spawnTimer:0,
+  nextGap:0,
+  shake:0,
+  flash:0,
+  transition:0,
+  scroll:0,
+  night:0,
+  paused:false
+};
+
+const goat = {
+  x:90,y:0,w:34,h:28,vy:0,onGround:true,coyote:0,jumpBuffer:0,run:0,landSquash:0
+};
+
+const world = {
+  obstacles:[],
+  dust:[],
+  sparkles:[],
+  clouds:[],
+  stars:[],
+  mountains:[]
+};
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const vw = Math.max(1, innerWidth), vh = Math.max(1, innerHeight);
+  const aspect = vw / vh;
+  H = aspect < .74 ? 360 : aspect < 1.15 ? 306 : 270;
+  W = clamp(Math.round(H * aspect), 320, 660);
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  canvas.style.width = vw + "px";
+  canvas.style.height = vh + "px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.imageSmoothingEnabled = false;
+  goat.x = Math.round(W * .22);
+  if (goat.onGround) goat.y = groundY() - goat.h;
+}
+
+function groundY() { return H - Math.max(52, Math.round(H * .19)); }
+
+function initScenery() {
+  world.clouds.length = 0;
+  world.stars.length = 0;
+  world.mountains.length = 0;
+  for (let i=0;i<8;i++) world.clouds.push({x:rand(0,W),y:rand(26,H*.38),s:rand(.75,1.45),v:rand(5,12)});
+  for (let i=0;i<26;i++) world.stars.push({x:rand(0,W),y:rand(10,groundY()-35),a:rand(.18,.65),p:rand(0,9),s:Math.random()<.18?2:1});
+  for (let i=0;i<8;i++) world.mountains.push({x:i*95+rand(-25,35),w:rand(70,140),h:rand(24,58),shade:Math.random()});
+}
+
+function reset(toMenu=false) {
+  game.mode = toMenu ? "menu" : "play";
+  game.runTime = 0;
+  game.score = 0;
+  game.speed = game.baseSpeed;
+  game.speedTarget = game.baseSpeed;
+  game.spawnTimer = 1.15;
+  game.nextGap = 260;
+  game.shake = 0;
+  game.flash = 0;
+  game.transition = 1;
+  game.scroll = 0;
+  world.obstacles.length = 0;
+  world.dust.length = 0;
+  world.sparkles.length = 0;
+  goat.y = groundY() - goat.h;
+  goat.vy = 0;
+  goat.onGround = true;
+  goat.coyote = 0;
+  goat.jumpBuffer = 0;
+  goat.landSquash = 0;
+  if (!toMenu) spawnObstacle(W + 160);
+}
+
+function difficulty() {
+  const step = Math.floor(game.score / 10);
+  const firstThirtyEase = clamp(game.runTime / 30, 0, 1);
+  const scoreEase = clamp((game.score - 20) / 60, 0, 1);
+  const speedMul = 1 + step * .035 * (.45 + firstThirtyEase * .55);
+  const freqMul = 1 - Math.min(.22, step * .018 * (.35 + scoreEase * .65));
+  return { step, speedMul, freqMul, ease:firstThirtyEase };
+}
+
+function obstacleGap() {
+  const d = difficulty();
+  const base = 268 - Math.min(34, d.step * 4);
+  const easyBonus = (1 - d.ease) * 42;
+  return clamp((base + easyBonus) * d.freqMul, 216, 326);
+}
+
+function spawnObstacle(x) {
+  const kind = pickCactusKind();
+  const gy = groundY();
+  const scale = W < 380 ? .9 : 1;
+  let specs = {
+    small:{w:16,h:24},
+    medium:{w:19,h:32},
+    double:{w:31,h:29},
+    tall:{w:18,h:42}
+  }[kind];
+  let hScale = .65;
+  let wScale = .92;
+  const scoreGrow = Math.min(.18, game.score * .002);
+  const w = Math.round(specs.w * wScale * scale);
+  const h = Math.round(specs.h * hScale * scale * (1 + scoreGrow));
+  world.obstacles.push({
+    x:x || W + 60,
+    y:gy - h,
+    w,
+    h,
+    kind,
+    passed:false
+  });
+}
+
+function pickCactusKind() {
+  if (game.score < 10) return Math.random() < .7 ? "small" : "medium";
+  if (game.score < 25) return ["small","medium","medium","double"][irand(0,3)];
+  if (game.score < 50) return ["small","medium","double","tall","medium"][irand(0,4)];
+  return ["small","medium","double","tall","double","tall"][irand(0,5)];
+}
+
+function jump() {
+  if (game.mode === "menu") { reset(false); return; }
+  if (game.mode === "over") { reset(false); return; }
+  if (game.mode === "pause") { game.mode = "play"; return; }
+  if (game.mode !== "play") return;
+  goat.jumpBuffer = .13;
+}
+
+function doJump() {
+  goat.vy = -356;
+  goat.onGround = false;
+  goat.coyote = 0;
+  goat.jumpBuffer = 0;
+  goat.landSquash = 0;
+  emitDust(goat.x+7, groundY()-4, 8, true);
+}
+
+function togglePause() {
+  if (game.mode === "play") game.mode = "pause";
+  else if (game.mode === "pause") game.mode = "play";
+}
+
+function gameOver() {
+  if (game.mode !== "play") return;
+  game.mode = "over";
+  game.shake = 12;
+  game.flash = .75;
+  emitDust(goat.x+18, goat.y+goat.h-2, 24, false);
+  emitSparkles(goat.x+18, goat.y+10, 20);
+  if (game.score > game.best) {
+    game.best = game.score;
+    localStorage.setItem(storeKey, String(game.best));
+  }
+}
+
+function update(dt) {
+  game.time += dt;
+  game.night = (Math.sin(game.time * .032) + 1) * .5;
+  game.shake = Math.max(0, game.shake - dt * 22);
+  game.flash = Math.max(0, game.flash - dt * 3.2);
+  game.transition = Math.max(0, game.transition - dt * 2.5);
+
+  updateScenery(dt);
+  updateParticles(world.dust, dt, true);
+  updateParticles(world.sparkles, dt, false);
+
+  if (game.mode === "pause" || game.mode === "over") {
+    if (game.mode === "over") updateGoat(dt, .35);
+    return;
+  }
+
+  if (game.mode === "menu") {
+    goat.y = groundY() - goat.h + Math.sin(game.time*3) * 3;
+    goat.run += dt * 12;
+    game.scroll += game.baseSpeed * .38 * dt;
+    if (Math.random() < dt * 7) emitDust(goat.x+6, groundY()-3, 1, true);
+    return;
+  }
+
+  game.runTime += dt;
+  const d = difficulty();
+  game.speedTarget = game.baseSpeed * d.speedMul;
+  game.speed += (game.speedTarget - game.speed) * clamp(dt * 2.8, 0, 1);
+  game.scroll += game.speed * dt;
+  game.score = Math.floor(game.scroll / 54);
+
+  if (game.score > game.best) {
+    game.best = game.score;
+    localStorage.setItem(storeKey, String(game.best));
+  }
+
+  updateGoat(dt, 1);
+
+  for (let i=world.obstacles.length-1;i>=0;i--) {
+    const o = world.obstacles[i];
+    o.x -= game.speed * dt;
+    if (!o.passed && o.x + o.w < goat.x) {
+      o.passed = true;
+      emitSparkles(o.x + o.w/2, o.y - 5, 5);
+    }
+    if (o.x + o.w < -40) world.obstacles.splice(i,1);
+  }
+
+  if (!world.obstacles.length || W - world.obstacles[world.obstacles.length-1].x > game.nextGap) {
+    game.nextGap = obstacleGap() + rand(-16, 24);
+    spawnObstacle(W + rand(8, 34));
+  }
+
+  for (const o of world.obstacles) {
+    if (hitGoat(o)) gameOver();
+  }
+}
+
+function updateGoat(dt, active) {
+  goat.jumpBuffer = Math.max(0, goat.jumpBuffer - dt);
+  goat.coyote = goat.onGround ? .08 : Math.max(0, goat.coyote - dt);
+  goat.vy += 810 * dt * active;
+  if (goat.jumpBuffer > 0 && (goat.onGround || goat.coyote > 0)) doJump();
+
+  goat.y += goat.vy * dt;
+  const floor = groundY() - goat.h;
+  if (goat.y >= floor) {
+    if (!goat.onGround && goat.vy > 90) {
+      goat.landSquash = .16;
+      emitDust(goat.x+8, groundY()-3, 12, true);
+    }
+    goat.y = floor;
+    goat.vy = 0;
+    goat.onGround = true;
+  } else {
+    goat.onGround = false;
+  }
+
+  goat.run += dt * (goat.onGround ? 15.5 : 6.5);
+  goat.landSquash = Math.max(0, goat.landSquash - dt * 2.7);
+  if (goat.onGround && active && Math.random() < dt * 12) emitDust(goat.x+5, groundY()-4, 1, true);
+}
+
+function hitGoat(o) {
+  const gx = goat.x + 7, gy = goat.y + 6, gw = goat.w - 12, gh = goat.h - 8;
+  return gx < o.x + o.w - 2 && gx + gw > o.x + 2 && gy < o.y + o.h - 2 && gy + gh > o.y + 2;
+}
+
+function updateScenery(dt) {
+  for (const c of world.clouds) {
+    c.x -= c.v * dt;
+    if (c.x < -90) { c.x = W + rand(30,120); c.y = rand(26,H*.38); c.s = rand(.75,1.45); }
+  }
+}
+
+function updateParticles(arr, dt, gravity) {
+  for (let i=arr.length-1;i>=0;i--) {
+    const p = arr[i];
+    p.life -= dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (gravity) p.vy += 90 * dt;
+    if (p.life <= 0) arr.splice(i,1);
+  }
+}
+
+function emitDust(x,y,n,lift) {
+  for (let i=0;i<n;i++) world.dust.push({
+    x:x+rand(-5,6), y:y+rand(-3,3), vx:rand(-58,-18), vy:lift?rand(-28,2):rand(-70,24),
+    life:rand(.22,.55), max:1, size:irand(1,3), color:Math.random()<.65?"#f7f4d2":"#b6bd50"
+  });
+}
+
+function emitSparkles(x,y,n) {
+  for (let i=0;i<n;i++) world.sparkles.push({
+    x:x+rand(-8,8), y:y+rand(-7,7), vx:rand(-26,22), vy:rand(-44,-5),
+    life:rand(.32,.8), max:1, size:Math.random()<.25?2:1
+  });
+}
+
+function render() {
+  const ox = game.shake ? irand(-game.shake, game.shake) : 0;
+  const oy = game.shake ? irand(-game.shake, game.shake) : 0;
+  ctx.save();
+  ctx.translate(ox, oy);
+  drawSky();
+  drawStars();
+  drawClouds();
+  drawMountains();
+  drawDesert();
+  drawObstacles();
+  drawParticles(world.dust);
+  drawGoat();
+  drawParticles(world.sparkles, true);
+  drawCRT();
+  drawUI();
+  if (game.flash > 0) {
+    ctx.globalAlpha = game.flash * .25;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+  if (game.transition > 0) {
+    ctx.globalAlpha = game.transition;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0,0,W,H);
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+}
+
+function drawSky() {
+  const n = game.night * .35;
+  const g = ctx.createLinearGradient(0,0,0,groundY());
+  g.addColorStop(0, mix([203,235,255],[118,126,214],n));
+  g.addColorStop(.55, mix([180,194,250],[118,101,215],n));
+  g.addColorStop(1, mix([128,158,229],[73,86,183],n));
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+}
+
+function mix(a,b,t) {
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*t)},${Math.round(a[1]+(b[1]-a[1])*t)},${Math.round(a[2]+(b[2]-a[2])*t)})`;
+}
+
+function drawStars() {
+  for (const s of world.stars) {
+    const tw = (Math.sin(game.time*2.8+s.p)+1)*.5;
+    ctx.globalAlpha = (.08 + game.night*.24) * s.a * (.6 + tw*.4);
+    ctx.fillStyle = "#ffffff";
+    let x = (s.x - game.scroll*.012) % (W+30);
+    if (x < -5) x += W+30;
+    if (s.s === 2) {
+      rect(x,s.y,2,2); rect(x-2,s.y+1,6,1); rect(x+1,s.y-2,1,6);
+    } else rect(x,s.y,1,1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawClouds() {
+  for (const c of world.clouds) drawCloud(c.x,c.y,c.s);
+}
+
+function drawCloud(x,y,s) {
+  const p = Math.max(1, Math.round(2*s));
+  ctx.globalAlpha = .48;
+  ctx.fillStyle = "#ffffff";
+  rect(x,y+8*p,32*p,4*p);
+  rect(x+5*p,y+4*p,7*p,8*p);
+  rect(x+12*p,y+1*p,12*p,11*p);
+  rect(x+24*p,y+5*p,8*p,7*p);
+  ctx.fillStyle = "#dcecff";
+  rect(x+3*p,y+12*p,27*p,2*p);
+  ctx.globalAlpha = 1;
+}
+
+function drawMountains() {
+  const gy = groundY();
+  for (const m of world.mountains) {
+    let x = (m.x - game.scroll*.12) % (W+170);
+    if (x < -140) x += W+170;
+    const h = m.h * (H/270);
+    ctx.globalAlpha = .22;
+    ctx.fillStyle = m.shade > .5 ? "#5247a7" : "#6b58c4";
+    pixelTri(x, gy+1, m.w, h);
+    ctx.fillStyle = "#f2eaff";
+    ctx.globalAlpha = .16;
+    pixelTri(x+m.w*.45, gy-h*.15, m.w*.22, h*.55);
+    ctx.globalAlpha = 1;
+  }
+}
+
+function pixelTri(x,base,w,h) {
+  for (let yy=0;yy<h;yy+=4) {
+    const row = Math.round(w * yy / h);
+    rect(x+w/2-row/2, base-yy, row, 4);
+  }
+}
+
+function drawDesert() {
+  const gy = groundY();
+  const g = ctx.createLinearGradient(0,gy,0,H);
+  g.addColorStop(0,"#d9ed58");
+  g.addColorStop(.58,"#f2ee3f");
+  g.addColorStop(1,"#f8ec34");
+  ctx.fillStyle = g;
+  ctx.fillRect(0,gy,W,H-gy);
+  ctx.fillStyle = "#0a0d1d";
+  ctx.fillRect(0,gy-3,W,3);
+  ctx.fillStyle = "#b5c83b";
+  ctx.fillRect(0,gy,W,3);
+
+  const off = Math.floor(game.scroll % 28);
+  ctx.fillStyle = "rgba(8,10,26,.72)";
+  for (let x=-off;x<W;x+=28) {
+    ctx.fillRect(x,gy+12,2,2);
+    ctx.fillRect(x+13,gy+27,2,1);
+  }
+}
+
+function drawObstacles() {
+  for (const o of world.obstacles) drawCactus(o.x,o.y,o.w,o.h,o.kind);
+}
+
+function drawCactus(x,y,w,h,kind) {
+  x=Math.round(x); y=Math.round(y); w=Math.round(w); h=Math.round(h);
+  ctx.fillStyle = "#f8fff1";
+  rect(x-2,y-2,w+4,h+4);
+  ctx.fillStyle = "#060914";
+  rect(x-1,y-1,w+2,h+2);
+  ctx.fillStyle = "#101b36";
+
+  if (kind === "small") {
+    rect(x+w*.34,y+2,w*.34,h-2);
+    rect(x+w*.22,y+h*.45,w*.24,h*.12);
+    rect(x+w*.14,y+h*.30,w*.18,h*.28);
+    rect(x+w*.58,y+h*.56,w*.24,h*.12);
+    rect(x+w*.72,y+h*.40,w*.18,h*.30);
+  } else if (kind === "medium") {
+    rect(x+w*.33,y+1,w*.38,h-1);
+    rect(x+w*.16,y+h*.38,w*.28,h*.12);
+    rect(x+w*.08,y+h*.20,w*.20,h*.34);
+    rect(x+w*.62,y+h*.50,w*.30,h*.12);
+    rect(x+w*.80,y+h*.30,w*.20,h*.36);
+  } else if (kind === "double") {
+    rect(x+2,y+5,w*.28,h-5);
+    rect(x+w*.36,y,w*.30,h);
+    rect(x+w*.70,y+7,w*.24,h-7);
+    rect(x+w*.20,y+h*.48,w*.20,h*.11);
+    rect(x+w*.13,y+h*.30,w*.14,h*.30);
+    rect(x+w*.54,y+h*.36,w*.20,h*.11);
+    rect(x+w*.66,y+h*.20,w*.14,h*.31);
+  } else {
+    rect(x+w*.34,y,w*.34,h);
+    rect(x+w*.15,y+h*.35,w*.30,h*.11);
+    rect(x+w*.07,y+h*.18,w*.20,h*.36);
+    rect(x+w*.61,y+h*.50,w*.30,h*.11);
+    rect(x+w*.79,y+h*.30,w*.19,h*.38);
+  }
+
+  ctx.fillStyle = "#263f68";
+  rect(x+w*.47,y+3,2,h-6);
+  ctx.globalAlpha = .5;
+  ctx.fillStyle = "#8d76e8";
+  rect(x+w*.64,y+4,1,h-8);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#050711";
+  rect(x-3,y+h,w+6,3);
+}
+
+function drawGoat() {
+  const squash = goat.landSquash;
+  const sx = 1 + squash * .12;
+  const sy = 1 - squash * .18;
+  const x = Math.round(goat.x), y = Math.round(goat.y);
+  const run = goat.onGround ? Math.sin(goat.run) * 2 : 0;
+  const lift = goat.onGround ? 0 : -2;
+
+  ctx.fillStyle = "rgba(7,9,22,.22)";
+  rect(x+1, groundY()+1, 38, 4);
+
+  ctx.save();
+  ctx.translate(x+17,y+17);
+  ctx.scale(sx,sy);
+  ctx.translate(-17,-17+lift);
+
+  ctx.shadowColor = "rgba(255,255,255,.48)";
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = "#f8fbff";
+  rect(-1,7,25,15);
+  rect(5,3,15,7);
+  rect(20,1,14,13);
+  rect(31,7,5,7);
+  rect(-4,10,5,7);
+
+  ctx.fillStyle = "#e4eaff";
+  rect(2,20,5,7+run);
+  rect(14,20,5,8-run);
+  rect(24,18,5,7+run);
+  rect(7,20,4,8-run);
+
+  ctx.fillStyle = "#ffffff";
+  rect(0,6,21,13);
+  rect(21,2,11,10);
+  rect(28,7,7,6);
+
+  ctx.fillStyle = "#d9e0f5";
+  rect(32,9,3,3);
+  rect(23,-1,4,5);
+  rect(28,-3,4,7);
+
+  ctx.fillStyle = "#ffffff";
+  rect(-8,5,5,5);
+  rect(-10,3,3,3);
+
+  ctx.fillStyle = "#0a0c18";
+  rect(30,5,2,2);
+  rect(34,10,2,2);
+
+  ctx.fillStyle = "#e7d9ff";
+  rect(24,0,2,3);
+  rect(29,-2,2,5);
+
+  ctx.fillStyle = "#0a0c18";
+  rect(1,27+run,6,2);
+  rect(13,28-run,7,2);
+  rect(23,26+run,6,2);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawParticles(arr, sparkle=false) {
+  for (const p of arr) {
+    ctx.globalAlpha = clamp(p.life / (p.max || 1),0,1);
+    ctx.fillStyle = sparkle ? "#fffdf4" : p.color;
+    if (sparkle) {
+      rect(p.x,p.y,p.size,p.size);
+      rect(p.x-1,p.y,3,1);
+      rect(p.x,p.y-1,1,3);
+    } else rect(p.x,p.y,p.size,p.size);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawCRT() {
+  ctx.globalAlpha = .055;
+  ctx.fillStyle = "#071025";
+  for (let y=0;y<H;y+=4) ctx.fillRect(0,y,W,1);
+  ctx.globalAlpha = .09;
+  const v = ctx.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,H*.78);
+  v.addColorStop(0,"rgba(0,0,0,0)");
+  v.addColorStop(1,"rgba(0,0,0,.68)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha = 1;
+}
+
+function drawUI() {
+  if (game.mode === "menu") {
+    drawText("BABY GOAT STUDIOS", W/2, H*.15, W<390?3:4, "#080b1c", "center", true);
+    drawText("GOAT RUNNER", W/2, H*.15+(W<390?34:45), W<390?3:4, "#ffffff", "center", false);
+    drawText("TAP TO JUMP", W/2, groundY()+18, 2, "#080b1c", "center", true);
+    drawText("SPACE TO JUMP", W/2, groundY()+39, 2, "#080b1c", "center", true);
+    drawText("BEST " + game.best, W-12, 12, 2, "#080b1c", "right", true);
+    return;
+  }
+
+  drawText("SCORE " + game.score, 12, 12, 2, "#080b1c", "left", true);
+  drawText("BEST " + game.best, W-12, 12, 2, "#080b1c", "right", true);
+  drawPauseButton();
+
+  if (game.mode === "pause") {
+    ctx.fillStyle = "rgba(8,10,27,.36)";
+    ctx.fillRect(0,0,W,H);
+    drawText("PAUSED", W/2, H*.42, 4, "#ffffff", "center", false);
+    drawText("TAP TO RESUME", W/2, H*.55, 2, "#ffffff", "center", false);
+  }
+
+  if (game.mode === "over") {
+    ctx.fillStyle = "rgba(8,10,27,.45)";
+    ctx.fillRect(0,0,W,H);
+    drawText("GAME OVER", W/2, H*.28, W<390?3:4, "#ffffff", "center", false);
+    drawText("SCORE " + game.score, W/2, H*.43, 2, "#ffffff", "center", false);
+    drawText("BEST " + game.best, W/2, H*.52, 2, "#ffffff", "center", false);
+    button(W/2-62, H*.66, 124, 30, "RESTART");
+  }
+}
+
+function drawPauseButton() {
+  const x = Math.round(W/2 - 14), y = 10;
+  ctx.fillStyle = "#f8fbff";
+  ctx.fillRect(x,y,28,22);
+  ctx.fillStyle = "#080b1c";
+  ctx.fillRect(x+3,y+3,22,16);
+  ctx.fillStyle = "#f8fbff";
+  if (game.mode === "pause") {
+    ctx.fillRect(x+10,y+7,3,8);
+    ctx.fillRect(x+13,y+8,7,6);
+  } else {
+    ctx.fillRect(x+9,y+6,4,10);
+    ctx.fillRect(x+16,y+6,4,10);
+  }
+}
+
+function button(x,y,w,h,label) {
+  x=Math.round(x); y=Math.round(y);
+  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(x,y,w,h);
+  ctx.fillStyle = "#080b1c";
+  ctx.fillRect(x+3,y+3,w-6,h-6);
+  ctx.fillStyle = "#f7fbff";
+  ctx.fillRect(x+6,y+6,w-12,h-12);
+  drawText(label, x+w/2, y+9, 2, "#080b1c", "center", false);
+}
+
+function textWidth(text,s) {
+  let w = 0;
+  text = String(text).toUpperCase();
+  for (const ch of text) w += ((glyphs[ch] || glyphs[" "])[0].length + 1) * s;
+  return Math.max(0,w-s);
+}
+
+function drawText(text,x,y,s=2,color="#090b1a",align="left",shadow=true) {
+  text = String(text).toUpperCase();
+  if (align === "center") x -= textWidth(text,s)/2;
+  if (align === "right") x -= textWidth(text,s);
+  x = Math.round(x); y = Math.round(y);
+  if (shadow) drawTextRaw(text,x+s,y+s,s,"rgba(255,255,255,.45)");
+  drawTextRaw(text,x,y,s,color);
+}
+
+function drawTextRaw(text,x,y,s,color) {
+  ctx.fillStyle = color;
+  for (const ch of text) {
+    const g = glyphs[ch] || glyphs[" "];
+    for (let r=0;r<g.length;r++) {
+      for (let c=0;c<g[r].length;c++) if (g[r][c] === "1") ctx.fillRect(x+c*s,y+r*s,s,s);
+    }
+    x += (g[0].length + 1) * s;
+  }
+}
+
+function rect(x,y,w,h) {
+  ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));
+}
+
+function pointer(e) {
+  e.preventDefault();
+  const rectBox = canvas.getBoundingClientRect();
+  const px = (e.clientX - rectBox.left) / rectBox.width * W;
+  const py = (e.clientY - rectBox.top) / rectBox.height * H;
+  if ((game.mode === "play" || game.mode === "pause") && px > W/2-24 && px < W/2+24 && py < 42) {
+    togglePause();
+  } else {
+    jump();
+  }
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(.033, (now-last)/1000);
+  last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+addEventListener("resize", () => { resize(); initScenery(); }, { passive:true });
+addEventListener("keydown", e => {
+  if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+    e.preventDefault();
+    jump();
+  }
+  if (e.code === "KeyP" || e.code === "Escape") {
+    e.preventDefault();
+    togglePause();
+  }
+});
+canvas.addEventListener("pointerdown", pointer, { passive:false });
+
+resize();
+initScenery();
+reset(true);
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
